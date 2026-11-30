@@ -1,4 +1,4 @@
-﻿@page "/menu/modulo-solicitudes/indice-expedientes"
+@page "/menu/modulo-solicitudes/indice-expedientes"
 
 @attribute [Authorize(Roles = "CONSULTA,CAPTURA,SUPERVISIÓN,ADMINISTRADOR")]
 
@@ -884,16 +884,17 @@
             return;
         }
 
-      if (listaExpedientes!.Any(e => e.Folio == NuevoExpedienteVM.Folio))
+        var folioNormalizado = NuevoExpedienteVM.Folio.Trim();
+        if (listaExpedientes != null && listaExpedientes.Any(e => string.Equals(e.Folio?.Trim(), folioNormalizado, StringComparison.OrdinalIgnoreCase)))
         {
-            // Solo avisamos, pero al no poner 'return', el código sigue y guarda
-            await Messages.WarningAsync("El número de Folio ya existe en el sistema. Se registrará como un duplicado.");
+            await Messages.WarningAsync($"El número de Folio '{folioNormalizado}' ya existe en el sistema. No se permiten folios duplicados.");
+            return;
         }
 
         // Mapeo del ViewModel (Expediente) a DataTransferObject (ExpedienteDTO)
         var dto = new ExpedienteDTO
         {
-            Folio = NuevoExpedienteVM.Folio,
+            Folio = folioNormalizado,
             AnoAdmision = NuevoExpedienteVM.AnoAdmision,
             MesAdmision = NuevoExpedienteVM.MesAdmision,
             TipoSolicitud = NuevoExpedienteVM.TipoSolicitud,
@@ -956,7 +957,12 @@
             dto.ComoDeseaRecibirRespuestaPersonaSolicitante = NuevoExpedienteVM.ComoDeseaRecibirRespuestaPersonaSolicitante;
         }
 
-        await ExpedienteService.Crear(dto);
+        var idCreado = await ExpedienteService.Crear(dto);
+        if (idCreado <= 0)
+        {
+            await Messages.WarningAsync($"No fue posible guardar el expediente. El folio '{folioNormalizado}' ya existe o hubo un error al registrar.");
+            return;
+        }
 
         listaExpedientes = await ExpedienteService.Lista();
         ExpedientesFiltrados = new List<ExpedienteDTO>(listaExpedientes.OrderByDescending(e => e.Id));

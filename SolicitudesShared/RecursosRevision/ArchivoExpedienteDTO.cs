@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SolicitudesShared.RecursosRevision
 {
@@ -12,5 +12,6 @@ namespace SolicitudesShared.RecursosRevision
         public string NombreArchivo { get; set; } = string.Empty;
         public string Usuario { get; set; } = "Usuario";
         public DateTime? FechaRegistro { get; set; }
+        public bool BloqueadoEliminacion { get; set; }
     }
 }

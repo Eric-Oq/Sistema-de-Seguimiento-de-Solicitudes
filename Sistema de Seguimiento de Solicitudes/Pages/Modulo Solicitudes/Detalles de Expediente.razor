@@ -1,4 +1,4 @@
-﻿@page "/menu/modulo-solicitudes/indice-expedientes/detalles/{id:int}/{folio}"
+@page "/menu/modulo-solicitudes/indice-expedientes/detalles/{id:int}/{folio}"
 
 @attribute [Authorize(Roles = "ADMINISTRADOR,SUPERVISIÓN,CAPTURA,CONSULTA")]
 
@@ -790,12 +790,25 @@
 
     private async Task ForzarGuardado()
     {
+        if (string.IsNullOrWhiteSpace(Expediente.Folio))
+        {
+            await Messages.WarningAsync("El número de Folio es obligatorio.");
+            return;
+        }
+
+        var folioNormalizado = Expediente.Folio.Trim();
         var listaExpedientes = await ExpedienteService.Lista();
         var expedienteOriginal = listaExpedientes.FirstOrDefault(e => e.Id == Expediente.Id);
 
         if (expedienteOriginal == null) return;
 
-        expedienteOriginal.Folio = Expediente.Folio;
+        if (listaExpedientes.Any(e => e.Id != Expediente.Id && string.Equals(e.Folio?.Trim(), folioNormalizado, StringComparison.OrdinalIgnoreCase)))
+        {
+            await Messages.WarningAsync($"El número de Folio '{folioNormalizado}' ya pertenece a otro expediente. No se permiten folios duplicados.");
+            return;
+        }
+
+        expedienteOriginal.Folio = folioNormalizado;
         expedienteOriginal.AnoAdmision = Expediente.AnoAdmision;
         expedienteOriginal.MesAdmision = Expediente.MesAdmision;
         expedienteOriginal.TipoSolicitud = Expediente.TipoSolicitud;
@@ -866,7 +879,7 @@
         }
         else
         {
-            await Messages.ErrorAsync("Error al guardar los cambios.");
+            await Messages.ErrorAsync("No fue posible guardar los cambios. Verifique que el folio no esté duplicado.");
         }
     }
 

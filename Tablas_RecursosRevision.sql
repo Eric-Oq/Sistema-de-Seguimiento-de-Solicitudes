@@ -51,7 +51,10 @@ CREATE TABLE Expediente_Recurso (
     -- METADATOS DEL SISTEMA
     -- ==========================================
     fecha_creacion DATETIME NOT NULL DEFAULT GETDATE(),
-    fecha_modificacion DATETIME NOT NULL DEFAULT GETDATE()
+    fecha_modificacion DATETIME NOT NULL DEFAULT GETDATE(),
+    archivado BIT NOT NULL CONSTRAINT DF_Expediente_Recurso_archivado DEFAULT (0),
+    fecha_archivado DATETIME NULL,
+    usuario_archivo NVARCHAR(100) NULL
 );
 GO
 
@@ -68,6 +71,7 @@ BEGIN
         descripcion NVARCHAR(MAX) NULL,
         usuario_registro NVARCHAR(100) NULL DEFAULT 'Usuario',
         fecha_registro DATETIME NOT NULL DEFAULT GETDATE(),
+        bloqueado_eliminacion BIT NOT NULL CONSTRAINT DF_Expediente_Archivos_bloqueado_eliminacion DEFAULT (0),
 
         CONSTRAINT fk_Expediente_Archivos FOREIGN KEY (id_expediente)
             REFERENCES Expediente_Recurso(id_expediente)

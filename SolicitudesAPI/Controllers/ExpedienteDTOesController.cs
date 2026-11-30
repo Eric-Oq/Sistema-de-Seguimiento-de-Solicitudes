@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using SolicitudesAPI.Models;
@@ -36,7 +36,7 @@ namespace SolicitudesAPI.Controllers
                         Id = expediente.Id,
                         Folio = expediente.Folio,
                         // Dentro del foreach de Lista
-                        AnoAdmision = expediente.AnoAdmision ,
+                        AnoAdmision = expediente.AnoAdmision ?? 0,
                         NombreSolicitante = expediente.NombreSolicitante,
                         FechaInicio = expediente.FechaInicio ?? default(DateTime),
                         Estado = expediente.Estado,
@@ -46,12 +46,12 @@ namespace SolicitudesAPI.Controllers
                         TipoDerecho = expediente.TipoDerecho,
                         FechaLimiteRespuesta10dias = expediente.FechaLimiteRespuesta10dias,
                         Ampliacion = expediente.Ampliacion,
-                        NumeroSesionComiteAmpliacion = expediente.NumeroSesionComiteAmpliacion,
+                        NumeroSesionComiteAmpliacion = expediente.NumeroSesionComiteAmpliacion ?? 0,
                         FechaSesionComiteAmpliacion = expediente.FechaSesionComiteAmpliacion,
                         FechaLimiteRespuesta20dias = expediente.FechaLimiteRespuesta20dias,
                         FechaRespuesta = expediente.FechaRespuesta,
-                        PromedioDiasRespuesta = expediente.PromedioDiasRespuesta,
-                        Prevencion = expediente.Prevencion,
+                        PromedioDiasRespuesta = expediente.PromedioDiasRespuesta ?? 0,
+                        Prevencion = expediente.Prevencion ?? false,
                         SubsanaPrevencionReinicoTramite = expediente.SubsanaPrevencionReinicoTramite,
                         FechaLimitePrevencion10dias = expediente.FechaLimitePrevencion10dias,
                         RecibidaRegistrada = expediente.RecibidaRegistrada,
@@ -68,7 +68,7 @@ namespace SolicitudesAPI.Controllers
                         ModalidadEntrega = expediente.ModalidadEntrega,
                         Cobro = expediente.Cobro,
                         RecursoRevision = expediente.RecursoRevision,
-                        NumeroRecursoRevision = expediente.NumeroRecursoRevision,
+                        NumeroRecursoRevision = expediente.NumeroRecursoRevision ?? 0,
                         DatosRecursoRevision = expediente.DatosRecursoRevision,
                         Nota = expediente.Nota,
                         
@@ -92,10 +92,26 @@ namespace SolicitudesAPI.Controllers
             var responseApi = new ResponseAPI<int>();
             try
             {
+                if (string.IsNullOrWhiteSpace(expediente.Folio))
+                {
+                    responseApi.Exito = false;
+                    responseApi.Mensaje = "El folio es obligatorio.";
+                    return BadRequest(responseApi);
+                }
+
+                var folioNormalizado = expediente.Folio.Trim();
+                bool existeFolio = await _context.Expedientes.AnyAsync(e => e.Folio != null && e.Folio.Trim() == folioNormalizado);
+                if (existeFolio)
+                {
+                    responseApi.Exito = false;
+                    responseApi.Mensaje = $"El folio '{folioNormalizado}' ya se encuentra registrado.";
+                    return Conflict(responseApi);
+                }
+
                 // 🔥 AQUÍ ESTABA EL ERROR: Ahora mapeamos TODOS los campos al crear 🔥
                 var dbExpediente = new Expediente
                 {
-                    Folio = expediente.Folio,
+                    Folio = folioNormalizado,
                     NombreSolicitante = expediente.NombreSolicitante,
                     FechaInicio = expediente.FechaInicio,
                     Estado = expediente.Estado,
@@ -150,13 +166,23 @@ namespace SolicitudesAPI.Controllers
         [Authorize(Roles = "ADMINISTRADOR,SUPERVISIÓN,CAPTURA")]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ExpedienteDTO expediente)
         {
-            if (id != expediente.Id) return BadRequest("ID mismatch");
+            if (id != expediente.Id)
+                return BadRequest(new ResponseAPI<int> { Exito = false, Mensaje = "El ID del expediente no coincide." });
 
             var expedienteExistente = await _context.Expedientes.FindAsync(id);
-            if (expedienteExistente == null) return NotFound("Expediente no encontrado");
+            if (expedienteExistente == null)
+                return NotFound(new ResponseAPI<int> { Exito = false, Mensaje = "Expediente no encontrado." });
+
+            if (string.IsNullOrWhiteSpace(expediente.Folio))
+                return BadRequest(new ResponseAPI<int> { Exito = false, Mensaje = "El folio es obligatorio." });
+
+            var folioNormalizado = expediente.Folio.Trim();
+            bool folioDuplicado = await _context.Expedientes.AnyAsync(e => e.Id != id && e.Folio != null && e.Folio.Trim() == folioNormalizado);
+            if (folioDuplicado)
+                return Conflict(new ResponseAPI<int> { Exito = false, Mensaje = $"El folio '{folioNormalizado}' ya se encuentra registrado en otro expediente." });
 
             // 🔥 Actualización de campos (Incluyendo el Folio que antes no se guardaba)
-            expedienteExistente.Folio = expediente.Folio;
+            expedienteExistente.Folio = folioNormalizado;
             expedienteExistente.AnoAdmision = expediente.AnoAdmision; 
             expedienteExistente.NombreSolicitante = expediente.NombreSolicitante;
             expedienteExistente.MesAdmision = expediente.MesAdmision;
@@ -200,7 +226,7 @@ namespace SolicitudesAPI.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, $"Error: {ex.Message}");
+                return StatusCode(500, new ResponseAPI<int> { Exito = false, Mensaje = $"Error: {ex.Message}" });
             }
         }
 

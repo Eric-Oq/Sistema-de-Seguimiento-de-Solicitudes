@@ -1,4 +1,4 @@
-﻿@page "/menu/recursos-revision/busqueda"
+@page "/menu/recursos-revision/busqueda"
 @attribute [Authorize(Roles = "ADMINISTRADOR,SUPERVISIÓN,CAPTURA,CONSULTA")]
 
 @using SolicitudesShared.RecursosRevision
@@ -240,13 +240,13 @@
                                             Abrir
                                         </button>
 
-                                        <!-- BOTÓN ELIMINAR -->
+                                        <!-- BOTÓN ARCHIVAR -->
                                         @if (EsAdministrador)
                                         {
-                                            <button class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold rounded transition"
-                                                    title="Eliminar expediente"
-                                                    @onclick="() => EliminarExpedienteDesdeBusqueda(exp)">
-                                                Eliminar
+                                            <button class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold rounded transition"
+                                                    title="Archivar expediente"
+                                                    @onclick="() => ArchivarExpedienteDesdeBusqueda(exp)">
+                                                Archivar
                                             </button>
                                         }
                                     </div>
@@ -345,18 +345,18 @@
         Navigation.NavigateTo($"/menu/recursos-revision/registro/expediente?id={idExpediente}");
     }
 
-    private async Task EliminarExpedienteDesdeBusqueda(ExpedienteRevisionDTO exp)
+    private async Task ArchivarExpedienteDesdeBusqueda(ExpedienteRevisionDTO exp)
     {
         // 1. Pedir confirmación al usuario
         bool confirmar = await Messages.ConfirmAsync(
-            $"¿Estás seguro de eliminar el expediente '{exp.NumeroRecurso}' (Folio: {exp.FolioSolicitud}) y todos sus documentos vinculados? Esta acción no se puede deshacer.", "Sí, eliminar");
+            $"¿Estás seguro de archivar el expediente '{exp.NumeroRecurso}' (Folio: {exp.FolioSolicitud})? Podrá consultarse o restaurarse en Archivados.", "Sí, archivar");
 
         if (!confirmar) return;
 
         try
         {
-            // 2. Llamar a la API para borrar
-            var response = await Http.DeleteAsync($"api/RecursoRevision/Expediente/{exp.IdExpediente}");
+            // 2. Llamar a la API para archivar
+            var response = await Http.PutAsync($"api/RecursoRevision/Expediente/{exp.IdExpediente}/Archivar", null);
 
             if (response.IsSuccessStatusCode)
             {
@@ -364,16 +364,16 @@
                 resultados.Remove(exp);
                 StateHasChanged();
 
-                await Messages.SuccessAsync($"Expediente {exp.NumeroRecurso} eliminado exitosamente.");
+                await Messages.SuccessAsync($"Expediente {exp.NumeroRecurso} archivado exitosamente.");
             }
             else
             {
-                await Messages.ErrorAsync("No fue posible eliminar el expediente de la base de datos.");
+                await Messages.ErrorAsync("No fue posible archivar el expediente en la base de datos.");
             }
         }
         catch (Exception ex)
         {
-            await Messages.ErrorAsync($"Error al eliminar expediente: {ex.Message}");
+            await Messages.ErrorAsync($"Error al archivar expediente: {ex.Message}");
         }
     }
 

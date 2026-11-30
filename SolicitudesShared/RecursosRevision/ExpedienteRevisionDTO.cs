@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace SolicitudesShared.RecursosRevision
 {
@@ -58,5 +58,10 @@ namespace SolicitudesShared.RecursosRevision
 
         // Cantidad de archivos vinculados (calculada en consultas)
         public int TotalDocumentos { get; set; }
+
+        // Borrado lógico (Archivado)
+        public bool Archivado { get; set; }
+        public DateTime? FechaArchivado { get; set; }
+        public string? UsuarioArchivo { get; set; }
     }
 }

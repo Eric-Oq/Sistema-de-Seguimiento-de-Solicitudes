@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace SolicitudesAPI.Models;
@@ -8,7 +8,7 @@ public partial class Expediente
     public int Id { get; set; }
 
     public string? Folio { get; set; }
-    public int AnoAdmision { get; set; }
+    public int? AnoAdmision { get; set; }
     public string? MesAdmision { get; set; }
 
     public string? TipoSolicitud { get; set; }
@@ -23,7 +23,7 @@ public partial class Expediente
 
     public string? Ampliacion { get; set; }
 
-    public int NumeroSesionComiteAmpliacion { get; set; }
+    public int? NumeroSesionComiteAmpliacion { get; set; }
 
     public DateTime? FechaSesionComiteAmpliacion { get; set; }
 
@@ -33,9 +33,9 @@ public partial class Expediente
 
     public DateTime? FechaRespuesta { get; set; }
 
-    public int PromedioDiasRespuesta { get; set; }
+    public int? PromedioDiasRespuesta { get; set; }
 
-    public bool Prevencion { get; set; }
+    public bool? Prevencion { get; set; }
 
     public string? SubsanaPrevencionReinicoTramite { get; set; }
 
@@ -71,7 +71,7 @@ public partial class Expediente
 
     public string? RecursoRevision { get; set; }
 
-    public int NumeroRecursoRevision { get; set; }
+    public int? NumeroRecursoRevision { get; set; }
 
     public string? DatosRecursoRevision { get; set; }
 

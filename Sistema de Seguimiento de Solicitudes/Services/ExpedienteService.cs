@@ -1,4 +1,4 @@
-﻿using SolicitudesShared;
+using SolicitudesShared;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -31,10 +31,17 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Services
         // Crear un expediente
         public async Task<int> Crear(ExpedienteDTO expediente)
         {
-            var response = await _http.PostAsJsonAsync("api/Expedientes/Crear", expediente);
-            var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
+            try
+            {
+                var response = await _http.PostAsJsonAsync("api/Expedientes/Crear", expediente);
+                var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
 
-            return result != null && result.Exito ? result.Data : 0;
+                return result != null && result.Exito ? result.Data : 0;
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         // Eliminar un expediente
@@ -49,10 +56,17 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Services
         // Actualizar un expediente
         public async Task<bool> Actualizar(ExpedienteDTO expediente)
         {
-            var response = await _http.PutAsJsonAsync($"api/Expedientes/Actualizar/{expediente.Id}", expediente);
-            var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
+            try
+            {
+                var response = await _http.PutAsJsonAsync($"api/Expedientes/Actualizar/{expediente.Id}", expediente);
+                var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
 
-            return result != null && result.Exito;
+                return result != null && result.Exito;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         // Buscar por folio o contenido (nuevo)

@@ -38,7 +38,7 @@
             <p class="text-sm text-slate-500">Materia: DAI / Datos Personales — Captura, gestión y consulta</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            @if (!EsSoloConsulta)
+            @if (!SoloLectura)
             {
                 <button class="px-4 py-2 bg-white hover:bg-slate-50 text-slate-600 text-sm font-semibold rounded-lg border border-slate-300 shadow-sm transition"
                         @onclick="LimpiarOCancelar">
@@ -49,6 +49,12 @@
                         @onclick="GuardarOActualizar">
                     @(modelo.IdExpediente == 0 ? "Guardar Expediente" : (HayCambios ? "Actualizar Cambios" : "Sin cambios realizados"))
                 </button>
+            }
+            else if (modelo.Archivado)
+            {
+                <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                    Expediente archivado (solo consulta)
+                </span>
             }
             else
             {
@@ -85,7 +91,7 @@
             }
         </div>
 
-        <fieldset disabled="@EsSoloConsulta" class="contents">
+        <fieldset disabled="@SoloLectura" class="contents">
         <div class="p-6 space-y-8">
 
             <!-- BLOQUE A: DATOS GENERALES -->
@@ -321,7 +327,7 @@
                 }
                 else
                 {
-                    @if (!EsSoloConsulta)
+                    @if (!SoloLectura)
                     {
                     <!-- FORMULARIO DE CARGA DE DOCUMENTO -->
                     <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-4">
@@ -491,7 +497,7 @@
                                                             @onclick="() => DescargarArchivoIndividual(doc.IdArchivo, doc.NombreArchivo)">
                                                         Descargar
                                                     </button>
-                                                    @if (EsAdministrador)
+                                                    @if (!SoloLectura && !doc.BloqueadoEliminacion)
                                                     {
                                                         <span class="text-slate-300">|</span>
                                                         <button type="button" class="hover:underline text-rose-600 hover:text-rose-800"
@@ -533,7 +539,7 @@
                             </div>
                         </div>
                     }
-                    else if (!EsSoloConsulta)
+                    else if (!SoloLectura)
                     {
                         <!-- FORMULARIO DE CAPTURA DE ACTUACIÓN -->
                         <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-4">
@@ -781,9 +787,9 @@
                                     </button>
                                     @if (EsAdministrador)
                                     {
-                                        <button class="px-3 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold rounded transition"
-                                                @onclick="() => EliminarExpediente(exp)">
-                                            Eliminar
+                                        <button class="px-3 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold rounded transition"
+                                                @onclick="() => ArchivarExpediente(exp)">
+                                            Archivar
                                         </button>
                                     }
                                 </td>
@@ -811,6 +817,7 @@
     private string errorActuaciones = string.Empty;
     private bool EsSoloConsulta;
     private bool EsAdministrador;
+    private bool SoloLectura => EsSoloConsulta || modelo.Archivado;
    
     private List<FolioDisponible> foliosDisponibles = new();
     private class FolioDisponible
@@ -1189,22 +1196,29 @@
         }
     }
 
-    private async Task EliminarExpediente(ExpedienteRevisionDTO exp)
+    private async Task ArchivarExpediente(ExpedienteRevisionDTO exp)
     {
-        if (!await Messages.ConfirmAsync($"¿Eliminar el expediente '{exp.NumeroRecurso}'?", "Sí, eliminar")) return;
+        if (!await Messages.ConfirmAsync($"¿Archivar el expediente '{exp.NumeroRecurso}'? Podrá consultarse o restaurarse desde el apartado de Archivados.", "Sí, archivar")) return;
 
         try
         {
-            var response = await Http.DeleteAsync($"api/RecursoRevision/Expediente/{exp.IdExpediente}");
+            var response = await Http.PutAsync($"api/RecursoRevision/Expediente/{exp.IdExpediente}/Archivar", null);
             if (response.IsSuccessStatusCode)
             {
-                MostrarMensaje($"Expediente {exp.NumeroRecurso} eliminado.", "success");
+                MostrarMensaje($"Expediente {exp.NumeroRecurso} archivado.", "success");
                 if (modelo.IdExpediente == exp.IdExpediente) ResetearFormulario();
                 await CargarListaExpedientes();
                 await JS.InvokeVoidAsync("scrollToTop");
             }
+            else
+            {
+                MostrarMensaje("No fue posible archivar el expediente.", "error");
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            MostrarMensaje($"Error al archivar: {ex.Message}", "error");
+        }
     }
 
     private async Task LimpiarOCancelar()
@@ -1429,7 +1443,21 @@
             }
             else
             {
-                MostrarMensajeDoc($"No se pudo eliminar el documento (HTTP {(int)res.StatusCode}).", false);
+                string errorServidor = $"No se pudo eliminar el documento (HTTP {(int)res.StatusCode}).";
+                try
+                {
+                    var raw = await res.Content.ReadAsStringAsync();
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        using var docJson = JsonDocument.Parse(raw);
+                        if (docJson.RootElement.TryGetProperty("mensaje", out var prop) && !string.IsNullOrWhiteSpace(prop.GetString()))
+                        {
+                            errorServidor = prop.GetString()!;
+                        }
+                    }
+                }
+                catch { }
+                MostrarMensajeDoc(errorServidor, false);
             }
         }
         catch (Exception ex)

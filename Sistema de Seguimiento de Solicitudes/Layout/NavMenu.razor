@@ -107,6 +107,15 @@
                     <span class="nav-text">Datos Estadísticos</span>
                 </NavLink>
             </div>
+
+            <AuthorizeView Roles="ADMINISTRADOR">
+                <div class="nav-item">
+                    <NavLink class="pro-nav-link" href="/menu/recursos-revision/archivados" aria-label="Archivados" title="Archivados" @onclick="CollapseSidebar">
+                        <i class="bi bi-archive nav-icon" aria-hidden="true"></i>
+                        <span class="nav-text">Archivados</span>
+                    </NavLink>
+                </div>
+            </AuthorizeView>
         }
 
         </nav>

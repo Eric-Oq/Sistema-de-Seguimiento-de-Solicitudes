@@ -50,6 +50,7 @@ namespace SolicitudesAPI.Controllers
                 SELECT TOP 10 r.*, 
                        (SELECT COUNT(1) FROM Expediente_Archivos a WHERE a.id_expediente = r.id_expediente) AS TotalDocumentos
                 FROM Expediente_Recurso r
+                WHERE ISNULL(r.archivado, 0) = 0
                 ORDER BY r.fecha_modificacion DESC";
 
             var lista = await con.QueryAsync<ExpedienteRevisionDTO>(query);
@@ -93,8 +94,8 @@ namespace SolicitudesAPI.Controllers
                 return BadRequest(new { mensaje = $"El folio de solicitud '{m.FolioSolicitud.Trim()}' no está registrado en el Módulo de Solicitudes." });
             }
 
-            // 2. Validar que el Número de Recurso no esté duplicado en el Módulo 2
-            string queryFolioUsado = "SELECT COUNT(1) FROM Expediente_Recurso WHERE folio_solicitud = @folio";
+            // 2. Validar que el Folio no esté duplicado en un recurso activo del Módulo 2
+            string queryFolioUsado = "SELECT COUNT(1) FROM Expediente_Recurso WHERE folio_solicitud = @folio AND ISNULL(archivado, 0) = 0";
             if (await con.ExecuteScalarAsync<int>(queryFolioUsado, new { folio = m.FolioSolicitud.Trim() }) > 0)
             {
                 return Conflict(new { mensaje = $"El folio de solicitud '{m.FolioSolicitud.Trim()}' ya se encuentra vinculado a otro recurso de revisión." });
@@ -170,7 +171,7 @@ namespace SolicitudesAPI.Controllers
                 return BadRequest(new { mensaje = $"El folio de solicitud '{m.FolioSolicitud.Trim()}' no está registrado en el Módulo de Solicitudes." });
             }
 
-            string queryFolioUsado = "SELECT COUNT(1) FROM Expediente_Recurso WHERE folio_solicitud = @folio AND id_expediente != @id";
+            string queryFolioUsado = "SELECT COUNT(1) FROM Expediente_Recurso WHERE folio_solicitud = @folio AND id_expediente != @id AND ISNULL(archivado, 0) = 0";
             if (await con.ExecuteScalarAsync<int>(queryFolioUsado, new { folio = m.FolioSolicitud.Trim(), id = m.IdExpediente }) > 0)
             {
                 return Conflict(new { mensaje = $"El folio de solicitud '{m.FolioSolicitud.Trim()}' ya se encuentra vinculado a otro recurso de revisión." });
@@ -205,7 +206,11 @@ namespace SolicitudesAPI.Controllers
                     acuerdo_cumplimiento = @acuerdo_cumplimiento,
                     observaciones = @observaciones,
                     fecha_modificacion = GETDATE()
-                WHERE id_expediente = @id";
+                WHERE id_expediente = @id;
+
+                UPDATE Expediente_Archivos
+                SET bloqueado_eliminacion = 1
+                WHERE id_expediente = @id AND ISNULL(bloqueado_eliminacion, 0) = 0;";
 
             var parameters = new DynamicParameters();
             parameters.Add("@id", m.IdExpediente);
@@ -256,7 +261,7 @@ namespace SolicitudesAPI.Controllers
                 SELECT TOP (@limite) r.*,
                        (SELECT COUNT(1) FROM Expediente_Archivos a WHERE a.id_expediente = r.id_expediente) AS TotalDocumentos
                 FROM Expediente_Recurso r
-                WHERE 1 = 1 ";
+                WHERE ISNULL(r.archivado, 0) = 0 ";
 
             if (!string.IsNullOrWhiteSpace(criterio))
             {
@@ -433,7 +438,8 @@ namespace SolicitudesAPI.Controllers
                        ISNULL(tipo_documento, 'Documento') AS tipo_documento,
                        ISNULL(fecha_documento, fecha_registro) AS fecha_documento,
                        ISNULL(descripcion, '') AS descripcion,
-                       ISNULL(usuario_registro, 'Usuario') AS Usuario
+                       ISNULL(usuario_registro, 'Usuario') AS Usuario,
+                       ISNULL(bloqueado_eliminacion, 0) AS BloqueadoEliminacion
                 FROM Expediente_Archivos
                 WHERE id_expediente = @id
                 ORDER BY id_archivo DESC";
@@ -462,28 +468,92 @@ namespace SolicitudesAPI.Controllers
         }
 
         [HttpDelete("Expediente/PDF/{idArchivo}")]
-        [Authorize(Roles = "ADMINISTRADOR")]
+        [Authorize(Roles = "ADMINISTRADOR,SUPERVISIÓN,CAPTURA")]
         public async Task<IActionResult> EliminarPDF(int idArchivo)
         {
             using var con = GetConnection();
+            bool? bloqueado = await con.QuerySingleOrDefaultAsync<bool?>(
+                "SELECT ISNULL(bloqueado_eliminacion, 0) FROM Expediente_Archivos WHERE id_archivo = @id",
+                new { id = idArchivo });
+
+            if (bloqueado is null)
+                return NotFound(new { mensaje = "Archivo no encontrado." });
+
+            if (bloqueado.Value)
+                return BadRequest(new { mensaje = "Este documento ya fue consolidado al actualizar el expediente y no puede eliminarse." });
+
             string query = "DELETE FROM Expediente_Archivos WHERE id_archivo = @id";
             int filasAfectadas = await con.ExecuteAsync(query, new { id = idArchivo });
             if (filasAfectadas > 0) return Ok(new { mensaje = "Documento eliminado correctamente" });
-            return NotFound("Archivo no encontrado");
+            return NotFound(new { mensaje = "Archivo no encontrado." });
         }
 
-        [HttpDelete("Expediente/{idExpediente}")]
+        [HttpPut("Expediente/{idExpediente}/Archivar")]
         [Authorize(Roles = "ADMINISTRADOR")]
-        public async Task<IActionResult> EliminarExpediente(int idExpediente)
+        public async Task<IActionResult> ArchivarExpediente(int idExpediente)
+        {
+            using var con = GetConnection();
+            string usuario = User.Identity?.Name ?? "Administrador";
+            string query = @"
+                UPDATE Expediente_Recurso
+                SET archivado = 1,
+                    fecha_archivado = GETDATE(),
+                    usuario_archivo = @usuario,
+                    fecha_modificacion = GETDATE()
+                WHERE id_expediente = @id AND ISNULL(archivado, 0) = 0;";
+
+            int filasAfectadas = await con.ExecuteAsync(query, new { id = idExpediente, usuario });
+            if (filasAfectadas > 0) return Ok(new { mensaje = "Expediente archivado exitosamente" });
+            return NotFound(new { mensaje = "Expediente no encontrado o ya archivado." });
+        }
+
+        [HttpGet("Expediente/Archivados")]
+        [Authorize(Roles = "ADMINISTRADOR")]
+        public async Task<IActionResult> ObtenerExpedientesArchivados()
         {
             using var con = GetConnection();
             string query = @"
-                DELETE FROM Expediente_Archivos WHERE id_expediente = @id;
-                DELETE FROM Expediente_Bitacora WHERE id_expediente = @id;
-                DELETE FROM Expediente_Recurso WHERE id_expediente = @id;";
-            int filasAfectadas = await con.ExecuteAsync(query, new { id = idExpediente });
-            if (filasAfectadas > 0) return Ok(new { mensaje = "Expediente eliminado exitosamente" });
-            return NotFound("Expediente no encontrado");
+                SELECT r.*,
+                       (SELECT COUNT(1) FROM Expediente_Archivos a WHERE a.id_expediente = r.id_expediente) AS TotalDocumentos
+                FROM Expediente_Recurso r
+                WHERE ISNULL(r.archivado, 0) = 1
+                ORDER BY r.fecha_archivado DESC, r.fecha_modificacion DESC";
+
+            var lista = await con.QueryAsync<ExpedienteRevisionDTO>(query);
+            return Ok(lista);
+        }
+
+        [HttpPut("Expediente/{idExpediente}/Restaurar")]
+        [Authorize(Roles = "ADMINISTRADOR")]
+        public async Task<IActionResult> RestaurarExpediente(int idExpediente)
+        {
+            using var con = GetConnection();
+            string? folio = await con.QuerySingleOrDefaultAsync<string?>(
+                "SELECT folio_solicitud FROM Expediente_Recurso WHERE id_expediente = @id AND ISNULL(archivado, 0) = 1",
+                new { id = idExpediente });
+
+            if (folio is null)
+                return NotFound(new { mensaje = "Expediente archivado no encontrado." });
+
+            int folioEnUso = await con.ExecuteScalarAsync<int>(
+                "SELECT COUNT(1) FROM Expediente_Recurso WHERE folio_solicitud = @folio AND id_expediente != @id AND ISNULL(archivado, 0) = 0",
+                new { folio = folio.Trim(), id = idExpediente });
+
+            if (folioEnUso > 0)
+            {
+                return Conflict(new { mensaje = $"No es posible restaurar: el folio '{folio}' ya se encuentra vinculado a otro recurso de revisión activo." });
+            }
+
+            string query = @"
+                UPDATE Expediente_Recurso
+                SET archivado = 0,
+                    fecha_archivado = NULL,
+                    usuario_archivo = NULL,
+                    fecha_modificacion = GETDATE()
+                WHERE id_expediente = @id;";
+
+            await con.ExecuteAsync(query, new { id = idExpediente });
+            return Ok(new { mensaje = "Expediente restaurado exitosamente" });
         }
 
         // 10. ENDPOINT PARA GENERAR FICHA TÉCNICA PDF (Usando QuestPDF)
@@ -591,8 +661,8 @@ namespace SolicitudesAPI.Controllers
             try
             {
                 using var con = GetConnection();
-                // Construcción dinámica de condiciones WHERE
-                var condiciones = new List<string> { "1 = 1" };
+                // Construcción dinámica de condiciones WHERE (excluyendo archivados)
+                var condiciones = new List<string> { "ISNULL(archivado, 0) = 0" };
 
                 // Validar rango de fechas (usando fecha_presentacion como pivote)
                 if (fechaInicio.HasValue && fechaInicio.Value.Year >= 1900)
