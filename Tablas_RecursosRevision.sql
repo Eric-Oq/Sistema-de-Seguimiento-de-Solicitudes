@@ -25,7 +25,7 @@ CREATE TABLE Expediente_Recurso (
     razon_interposicion NVARCHAR(500) NULL, 
 
     -- ==========================================
-    -- BLOQUE C: TR¡MITE DEL RECURSO
+    -- BLOQUE C: TR√ÅMITE DEL RECURSO
     -- ==========================================
     fecha_admision DATETIME NULL,
     fecha_notificacion_admision DATETIME NULL,
@@ -63,10 +63,10 @@ BEGIN
         id_expediente INT NOT NULL,
         nombre_archivo NVARCHAR(255) NOT NULL,
         contenido VARBINARY(MAX) NOT NULL,
-        tipo_documento VARCHAR(100) NULL,
+        tipo_documento NVARCHAR(100) NULL,
         fecha_documento DATE NULL,
-        descripcion VARCHAR(250) NULL,
-        usuario_registro VARCHAR(100) NULL DEFAULT 'Usuario',
+        descripcion NVARCHAR(MAX) NULL,
+        usuario_registro NVARCHAR(100) NULL DEFAULT 'Usuario',
         fecha_registro DATETIME NOT NULL DEFAULT GETDATE(),
 
         CONSTRAINT fk_Expediente_Archivos FOREIGN KEY (id_expediente)
@@ -84,7 +84,7 @@ BEGIN
         id_expediente INT NOT NULL,
         fecha_actuacion DATE NOT NULL,
         actuacion NVARCHAR(150) NOT NULL,
-        descripcion NVARCHAR(500) NULL,
+        descripcion NVARCHAR(MAX) NULL,
         documento_vinculado NVARCHAR(255) NULL,
         usuario NVARCHAR(100) NULL DEFAULT 'Usuario',
         fecha_registro DATETIME NOT NULL DEFAULT GETDATE(),
@@ -95,5 +95,3 @@ BEGIN
     );
 END;
 GO
-
-

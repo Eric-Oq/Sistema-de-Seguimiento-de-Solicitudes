@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Net.Http.Headers;
 using Microsoft.Data.SqlClient;
@@ -9,6 +9,9 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using static SolicitudesShared.RecursosRevision.ExpedienteRevisionDTO;
 using QuestPDF.Fluent;         // <-- ESTE USING ACTIVA .GeneratePdf()
@@ -294,15 +297,44 @@ namespace SolicitudesAPI.Controllers
             [FromForm] DateTime fechaDocumento,
             [FromForm] string? descripcion,
             [FromForm] string? usuario,
+            [FromForm] string? nombrePersonalizado,
             [FromForm] IFormFile archivo)
         {
             if (archivo == null || archivo.Length == 0)
-                return BadRequest("No se ha seleccionado ningún archivo.");
+                return BadRequest(new { mensaje = "No se ha seleccionado ningún archivo." });
+
+            if (string.IsNullOrWhiteSpace(usuario))
+                return BadRequest(new { mensaje = "El usuario responsable es obligatorio." });
+
+            string tipoLimpio = string.IsNullOrWhiteSpace(tipoDocumento) ? "Documento" : tipoDocumento.Trim();
+            bool esOtro = string.Equals(tipoLimpio, "Otro", StringComparison.OrdinalIgnoreCase);
+
+            if (esOtro && string.IsNullOrWhiteSpace(nombrePersonalizado))
+                return BadRequest(new { mensaje = "Debe especificar el nombre del documento cuando selecciona 'Otro documento'." });
 
             using var ms = new MemoryStream();
             await archivo.CopyToAsync(ms);
 
             using var con = GetConnection();
+
+            string? numeroRecurso = await con.QuerySingleOrDefaultAsync<string?>(
+                "SELECT numero_recurso FROM Expediente_Recurso WHERE id_expediente = @id",
+                new { id = idExpediente });
+
+            if (numeroRecurso is null)
+                return NotFound(new { mensaje = "Expediente no encontrado." });
+
+            var nombresExistentes = (await con.QueryAsync<string>(
+                "SELECT nombre_archivo FROM Expediente_Archivos WHERE id_expediente = @id",
+                new { id = idExpediente }))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            string etiquetaDocumento = esOtro
+                ? QuitarExtensionPdf(nombrePersonalizado!.Trim())
+                : tipoLimpio;
+
+            string nombreFinalArchivo = ConstruirNombreArchivoUnico(etiquetaDocumento, numeroRecurso, nombresExistentes);
+
             string query = @"
                 INSERT INTO Expediente_Archivos
                     (id_expediente, nombre_archivo, contenido, tipo_documento, fecha_documento, descripcion, usuario_registro, fecha_registro)
@@ -311,20 +343,82 @@ namespace SolicitudesAPI.Controllers
                 
                 UPDATE Expediente_Recurso SET fecha_modificacion = GETDATE() WHERE id_expediente = @id_expediente;";
 
-
-
             await con.ExecuteAsync(query, new
             {
                 id_expediente = idExpediente,
-                nombre_archivo = archivo.FileName,
+                nombre_archivo = nombreFinalArchivo,
                 contenido = ms.ToArray(),
-                tipo_documento = tipoDocumento ?? "Documento",
+                tipo_documento = tipoLimpio,
                 fecha_documento = fechaDocumento,
-                descripcion = descripcion ?? string.Empty,
-                usuario_registro = User.Identity?.Name ?? "Usuario"
+                descripcion = descripcion?.Trim() ?? string.Empty,
+                usuario_registro = usuario.Trim()
             });
 
-            return Ok(new { mensaje = "Documento guardado correctamente" });
+            return Ok(new { mensaje = "Documento guardado correctamente", nombreArchivo = nombreFinalArchivo });
+        }
+
+        private static string QuitarExtensionPdf(string nombre)
+        {
+            return nombre.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                ? nombre[..^4].Trim()
+                : nombre.Trim();
+        }
+
+        private static string SanitizarSegmentoNombreArchivo(string valor)
+        {
+            if (string.IsNullOrWhiteSpace(valor))
+                return string.Empty;
+
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var sb = new StringBuilder(valor.Length);
+            foreach (char c in valor.Trim())
+            {
+                if (c == '/' || c == '\\')
+                {
+                    sb.Append('-');
+                }
+                else if (Array.IndexOf(invalidChars, c) < 0)
+                {
+                    sb.Append(c);
+                }
+            }
+
+            return Regex.Replace(sb.ToString(), @"\s+", " ").Trim(' ', '.');
+        }
+
+        private static string ConstruirNombreArchivoUnico(string etiquetaDocumento, string numeroRecurso, HashSet<string> existentes)
+        {
+            string docLimpio = SanitizarSegmentoNombreArchivo(etiquetaDocumento);
+            if (string.IsNullOrWhiteSpace(docLimpio))
+                docLimpio = "Documento";
+
+            string recursoLimpio = SanitizarSegmentoNombreArchivo(numeroRecurso);
+            string baseSinExt = string.IsNullOrWhiteSpace(recursoLimpio)
+                ? docLimpio
+                : $"{docLimpio}-{recursoLimpio}";
+
+            const int maxBaseLength = 240;
+            if (baseSinExt.Length > maxBaseLength)
+            {
+                baseSinExt = baseSinExt[..maxBaseLength].TrimEnd(' ', '.');
+            }
+
+            string candidato = $"{baseSinExt}.pdf";
+            if (!existentes.Contains(candidato))
+            {
+                return candidato;
+            }
+
+            int contador = 2;
+            while (true)
+            {
+                candidato = $"{baseSinExt} ({contador}).pdf";
+                if (!existentes.Contains(candidato))
+                {
+                    return candidato;
+                }
+                contador++;
+            }
         }
 
         // 7. OBTENER LISTA DE PDFs DEL EXPEDIENTE
@@ -392,7 +486,7 @@ namespace SolicitudesAPI.Controllers
             return NotFound("Expediente no encontrado");
         }
 
-        // ENDPOINT PARA GENERAR FICHA TÉCNICA PDF (Usando QuestPDF)
+        // 10. ENDPOINT PARA GENERAR FICHA TÉCNICA PDF (Usando QuestPDF)
         [HttpPost("Expediente/PDF")]
         public IActionResult GenerarPDF([FromBody] ExpedienteRevisionDTO modelo)
         {
@@ -411,7 +505,7 @@ namespace SolicitudesAPI.Controllers
             }
         }
 
-        // OBTENER BITÁCORA DEL EXPEDIENTE
+        // 11. OBTENER BITÁCORA DEL EXPEDIENTE
         [HttpGet("Expediente/{idExpediente}/Bitacora")]
         public async Task<IActionResult> ObtenerBitacora(int idExpediente)
         {
@@ -428,13 +522,13 @@ namespace SolicitudesAPI.Controllers
                        fecha_registro AS FechaRegistro
                 FROM Expediente_Bitacora
                 WHERE id_expediente = @id
-                ORDER BY fecha_actuacion ASC, id_actuacion ASC";
+                ORDER BY id_actuacion DESC";
 
             var lista = await con.QueryAsync<BitacoraActuacionDTO>(query, new { id = idExpediente });
             return Ok(lista);
         }
 
-        // AGREGAR NUEVA ACTUACIÓN A LA BITÁCORA
+        // 12. AGREGAR NUEVA ACTUACIÓN A LA BITÁCORA
         [HttpPost("Expediente/Bitacora")]
         [Authorize(Roles = "ADMINISTRADOR,SUPERVISIÓN,CAPTURA")]
         public async Task<IActionResult> RegistrarActuacion([FromBody] BitacoraActuacionDTO dto)
@@ -462,7 +556,7 @@ namespace SolicitudesAPI.Controllers
             return Ok(new { mensaje = "Actuación registrada con éxito" });
         }
 
-        // 9. OBTENER LISTA DE FOLIOS DISPONIBLES EN EL MÓDULO 1 (Excluyendo los ya usados en Módulo 2)
+        // 13. OBTENER LISTA DE FOLIOS DISPONIBLES EN EL MÓDULO 1 (Excluyendo los ya usados en Módulo 2)
         [HttpGet("Expedientes/Folios")]
         public async Task<IActionResult> ObtenerFoliosDisponibles()
         {
@@ -486,7 +580,7 @@ namespace SolicitudesAPI.Controllers
             return Ok(folios);
         }
 
-        // OBTENER DATOS ESTADÍSTICOS CONSOLIDADOS
+        //14. OBTENER DATOS ESTADÍSTICOS CONSOLIDADOS
         [HttpGet("Estadisticas")]
         public async Task<IActionResult> ObtenerEstadisticas(
             [FromQuery] DateTime? fechaInicio,

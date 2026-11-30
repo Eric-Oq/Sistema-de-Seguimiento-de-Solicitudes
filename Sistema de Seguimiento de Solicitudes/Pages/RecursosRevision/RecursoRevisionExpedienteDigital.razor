@@ -1,4 +1,4 @@
-﻿@page "/menu/recursos-revision/registro/expediente"
+@page "/menu/recursos-revision/registro/expediente"
 @page "/menu/recursos-revision/registro"
 
 @attribute [Authorize(Roles = "ADMINISTRADOR,SUPERVISIÓN,CAPTURA,CONSULTA")]
@@ -339,6 +339,15 @@
                                     <option value="Otro">Otro documento</option>
                                 </select>
                             </div>
+                            @if (EsOtroDocumento)
+                            {
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre del documento: <span class="text-rose-500">*</span></label>
+                                    <input type="text" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-white"
+                                           placeholder="Ej. Oficio de requerimiento"
+                                           @bind="nuevoDocNombrePersonalizado" @bind:event="oninput" />
+                                </div>
+                            }
                             <div>
                                 <!-- FECHA DEL DOCUMENTO -->
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha del documento: <span class="text-rose-500">*</span></label>                            
@@ -348,21 +357,25 @@
                             <!-- CAMPO USUARIO -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Usuario responsable: <span class="text-rose-500">*</span></label>
-                                <input type="text" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-slate-100"
-                                       @bind="nuevoDocUsuario" readonly />
+                                <input type="text" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-white"
+                                       placeholder="Nombre del usuario responsable..."
+                                       @bind="nuevoDocUsuario" @bind:event="oninput" />
                             </div>
                             <!-- ARCHIVO PDF -->
-                            <div>
+                            <div class="@(EsOtroDocumento ? "md:col-span-2" : "md:col-span-3")">
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Archivo PDF: <span class="text-rose-500">*</span></label>
                                 <InputFile @key="inputFileKey" OnChange="OnArchivoSeleccionado" accept="application/pdf"
                                            class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 border border-slate-300 rounded-lg bg-white" />
+                                <p class="mt-1 text-[11px] text-slate-500">
+                                    Se guardará como: <span class="font-semibold text-slate-700">@ObtenerVistaPreviaNombreArchivo()</span>
+                                </p>
                             </div>
                             <!-- DESCRIPCIÓN -->
                             <div class="md:col-span-3">
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Descripción:</label>
-                                <input type="text" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-white"
-                                       placeholder="Ej. Acuerdo por el que se admite el recurso..."
-                                       @bind="nuevoDocDescripcion" />
+                                <textarea rows="2" class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-white"
+                                          placeholder="Ej. Acuerdo por el que se admite el recurso..."
+                                          @bind="nuevoDocDescripcion" @bind:event="oninput"></textarea>
                             </div>
                         </div>
 
@@ -384,96 +397,117 @@
                     </div>
                     }
                 }
-                <!-- TABLA DE DOCUMENTOS DEL RECURSO -->
-                <div class="overflow-x-auto border border-slate-200 rounded-lg">
-                    <table class="w-full text-left text-xs divide-y divide-slate-200">
-                        <thead class="bg-brand-900 text-white font-semibold">
-                            <tr>
-                                <th class="px-4 py-3 whitespace-nowrap">Tipo de documento</th>
-                                <th class="px-4 py-3">Nombre del archivo</th>
-                                <th class="px-4 py-3">Descripción</th>
-                                <th class="px-4 py-3 whitespace-nowrap">Fecha</th>
-                                <th class="px-4 py-3 whitespace-nowrap">Usuario</th>
-                                <th class="px-4 py-3 text-center whitespace-nowrap">Acción</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200 bg-white text-slate-700">
-                            @if (!string.IsNullOrEmpty(errorDocumentos))
-                            {
-                                <tr><td colspan="6" class="text-center py-6 text-rose-700" role="alert">@errorDocumentos</td></tr>
-                            }
-                            else if (!documentosGuardados.Any())
-                            {
-                                <tr>
-                                    <td colspan="6" class="text-center py-6 text-slate-400 italic">
-                                        No hay documentos guardados para este expediente.
-                                    </td>
-                                </tr>
-                            }
-                            else
-                            {
-                                @foreach (var doc in documentosGuardados)
-                                {
-                                    bool expandido = descripcionesExpandidas.Contains(doc.IdArchivo);
-                                    bool esLarga = !string.IsNullOrWhiteSpace(doc.Descripcion) && doc.Descripcion.Length > 60;
+                <!-- DESPLIEGUE Y TABLA DE DOCUMENTOS DEL RECURSO -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Documentos cargados</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-100 text-brand-700">
+                                @documentosGuardados.Count
+                            </span>
+                        </div>
+                        <button type="button"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition"
+                                aria-expanded="@mostrarTablaDocumentos.ToString().ToLowerInvariant()"
+                                @onclick="() => mostrarTablaDocumentos = !mostrarTablaDocumentos">
+                            <span>@(mostrarTablaDocumentos ? "Ocultar tabla" : "Desplegar tabla")</span>
+                            <SvgIcon Name="chevron-down" CssClass="@($"h-4 w-4 transition-transform duration-200 {(mostrarTablaDocumentos ? "rotate-180" : "")}")" />
+                        </button>
+                    </div>
 
-                                    <tr class="hover:bg-slate-50 transition align-top">
-                                        <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">@doc.TipoDocumento</td>
-                                        <td class="px-4 py-2.5 text-brand-600 max-w-[200px]" title="@doc.NombreArchivo">
-                                            <span class="inline-flex items-center gap-1.5 max-w-full">
-                                                <SvgIcon Name="file" CssClass="h-4 w-4 shrink-0" />
-                                                <span class="truncate">@doc.NombreArchivo</span>
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-2.5 max-w-[280px]">
-                                            @if (string.IsNullOrWhiteSpace(doc.Descripcion))
-                                            {
-                                                <span class="text-slate-400 italic">Sin descripción</span>
-                                            }
-                                            else
-                                            {
-                                                <div class="@(expandido ? "whitespace-normal break-words text-slate-700" : "truncate text-slate-600")"
-                                                     title="@doc.Descripcion">
-                                                    @doc.Descripcion
-                                                </div>
-                                                @if (esLarga)
-                                                {
-                                                    <button type="button"
-                                                            class="mt-0.5 text-[11px] font-semibold text-brand-600 hover:text-brand-800 hover:underline"
-                                                            @onclick="() => AlternarDescripcion(doc.IdArchivo)">
-                                                        @(expandido ? "Ver menos ▲" : "Ver más ▼")
-                                                    </button>
-                                                }
-                                            }
-                                        </td>
-                                        <td class="px-4 py-2.5 whitespace-nowrap">@doc.FechaDocumento.ToString("dd/MM/yyyy")</td>
-                                        <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">@doc.Usuario</td>
-                                        <td class="px-4 py-2.5 text-center whitespace-nowrap">
-                                            <div class="inline-flex items-center gap-2 text-brand-600 font-semibold">
-                                                <button type="button" class="hover:underline hover:text-brand-800"
-                                                        @onclick="() => VerPDF(doc.IdArchivo)">
-                                                    Ver
-                                                </button>
-                                                <span class="text-slate-300">|</span>
-                                                <button type="button" class="hover:underline hover:text-brand-800"
-                                                        @onclick="() => DescargarArchivoIndividual(doc.IdArchivo, doc.NombreArchivo)">
-                                                    Descargar
-                                                </button>
-                                                @if (EsAdministrador)
-                                                {
-                                                    <span class="text-slate-300">|</span>
-                                                    <button type="button" class="hover:underline text-rose-600 hover:text-rose-800"
-                                                            @onclick="() => EliminarDocumentoPDF(doc.IdArchivo, doc.NombreArchivo)">
-                                                        Eliminar
-                                                    </button>
-                                                }
-                                            </div>
+                    @if (mostrarTablaDocumentos)
+                    {
+                    <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                        <table class="w-full text-left text-xs divide-y divide-slate-200">
+                            <thead class="bg-brand-900 text-white font-semibold">
+                                <tr>
+                                    <th class="px-4 py-3 whitespace-nowrap">Tipo de documento</th>
+                                    <th class="px-4 py-3">Nombre del archivo</th>
+                                    <th class="px-4 py-3">Descripción</th>
+                                    <th class="px-4 py-3 whitespace-nowrap">Fecha</th>
+                                    <th class="px-4 py-3 whitespace-nowrap">Usuario</th>
+                                    <th class="px-4 py-3 text-center whitespace-nowrap">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 bg-white text-slate-700">
+                                @if (!string.IsNullOrEmpty(errorDocumentos))
+                                {
+                                    <tr><td colspan="6" class="text-center py-6 text-rose-700" role="alert">@errorDocumentos</td></tr>
+                                }
+                                else if (!documentosGuardados.Any())
+                                {
+                                    <tr>
+                                        <td colspan="6" class="text-center py-6 text-slate-400 italic">
+                                            No hay documentos guardados para este expediente.
                                         </td>
                                     </tr>
                                 }
-                            }
-                        </tbody>
-                    </table>
+                                else
+                                {
+                                    @foreach (var doc in documentosGuardados)
+                                    {
+                                        bool expandido = descripcionesExpandidas.Contains(doc.IdArchivo);
+                                        bool esLarga = !string.IsNullOrWhiteSpace(doc.Descripcion) && (doc.Descripcion.Length > 60 || doc.Descripcion.Contains('\n'));
+
+                                        <tr class="hover:bg-slate-50 transition align-top">
+                                            <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">@doc.TipoDocumento</td>
+                                            <td class="px-4 py-2.5 text-brand-600 max-w-[200px]" title="@doc.NombreArchivo">
+                                                <span class="inline-flex items-center gap-1.5 max-w-full">
+                                                    <SvgIcon Name="file" CssClass="h-4 w-4 shrink-0" />
+                                                    <span class="truncate">@doc.NombreArchivo</span>
+                                                </span>
+                                            </td>
+                                            <td class="px-4 py-2.5 max-w-[280px]">
+                                                @if (string.IsNullOrWhiteSpace(doc.Descripcion))
+                                                {
+                                                    <span class="text-slate-400 italic">Sin descripción</span>
+                                                }
+                                                else
+                                                {
+                                                    <div class="@(expandido ? "whitespace-pre-wrap break-words text-slate-700" : "truncate text-slate-600")"
+                                                         title="@doc.Descripcion">
+                                                        @doc.Descripcion
+                                                    </div>
+                                                    @if (esLarga)
+                                                    {
+                                                        <button type="button"
+                                                                class="mt-0.5 text-[11px] font-semibold text-brand-600 hover:text-brand-800 hover:underline"
+                                                                @onclick="() => AlternarDescripcion(doc.IdArchivo)">
+                                                            @(expandido ? "Ver menos ▲" : "Ver más ▼")
+                                                        </button>
+                                                    }
+                                                }
+                                            </td>
+                                            <td class="px-4 py-2.5 whitespace-nowrap">@doc.FechaDocumento.ToString("dd/MM/yyyy")</td>
+                                            <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">@doc.Usuario</td>
+                                            <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                                <div class="inline-flex items-center gap-2 text-brand-600 font-semibold">
+                                                    <button type="button" class="hover:underline hover:text-brand-800"
+                                                            @onclick="() => VerPDF(doc.IdArchivo)">
+                                                        Ver
+                                                    </button>
+                                                    <span class="text-slate-300">|</span>
+                                                    <button type="button" class="hover:underline hover:text-brand-800"
+                                                            @onclick="() => DescargarArchivoIndividual(doc.IdArchivo, doc.NombreArchivo)">
+                                                        Descargar
+                                                    </button>
+                                                    @if (EsAdministrador)
+                                                    {
+                                                        <span class="text-slate-300">|</span>
+                                                        <button type="button" class="hover:underline text-rose-600 hover:text-rose-800"
+                                                                @onclick="() => EliminarDocumentoPDF(doc.IdArchivo, doc.NombreArchivo)">
+                                                            Eliminar
+                                                        </button>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    }
                 </div>
 
                  <!-- BITÁCORA DEL RECURSO -->
@@ -553,10 +587,10 @@
                                     <label class="block text-xs font-semibold text-slate-600 mb-1">
                                         Descripción: <span class="text-slate-400 font-normal">(Opcional)</span>
                                     </label>
-                                    <input type="text"
-                                           class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-white"
-                                           placeholder="Ej. Se admite el recurso y se requiere contestación al sujeto obligado..."
-                                           @bind="nuevaActuacionDescripcion" />
+                                    <textarea rows="2"
+                                              class="w-full text-xs rounded-lg border-slate-300 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 px-3 py-2 border bg-white"
+                                              placeholder="Ej. Se admite el recurso y se requiere contestación al sujeto obligado..."
+                                              @bind="nuevaActuacionDescripcion" @bind:event="oninput"></textarea>
                                 </div>
                             </div>
 
@@ -581,64 +615,106 @@
                             </div>
                         </div>
                     }
-                    <!-- TABLA DE ACTUACIONES REGISTRADAS -->
-                    <div class="overflow-x-auto border border-slate-200 rounded-lg">
-                        <table class="w-full text-left text-xs divide-y divide-slate-200">
-                            <thead class="bg-brand-900 text-white font-semibold">
-                                <tr>
-                                    <th class="px-4 py-3">Fecha</th>
-                                    <th class="px-4 py-3">Actuación</th>
-                                    <th class="px-4 py-3">Descripción</th>
-                                    <th class="px-4 py-3">Documento vinculado</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-200 bg-white text-slate-700">
-                                @if (!string.IsNullOrEmpty(errorActuaciones))
-                                {
-                                    <tr><td colspan="4" class="text-center py-6 text-rose-700" role="alert">@errorActuaciones</td></tr>
-                                }
-                                else if (!listaActuaciones.Any())
-                                {
+                    <!-- DESPLIEGUE Y TABLA DE ACTUACIONES REGISTRADAS -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Actuaciones registradas</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-100 text-brand-700">
+                                    @listaActuaciones.Count
+                                </span>
+                            </div>
+                            <button type="button"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition"
+                                    aria-expanded="@mostrarTablaBitacora.ToString().ToLowerInvariant()"
+                                    @onclick="() => mostrarTablaBitacora = !mostrarTablaBitacora">
+                                <span>@(mostrarTablaBitacora ? "Ocultar tabla" : "Desplegar tabla")</span>
+                                <SvgIcon Name="chevron-down" CssClass="@($"h-4 w-4 transition-transform duration-200 {(mostrarTablaBitacora ? "rotate-180" : "")}")" />
+                            </button>
+                        </div>
+
+                        @if (mostrarTablaBitacora)
+                        {
+                        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                            <table class="w-full text-left text-xs divide-y divide-slate-200">
+                                <thead class="bg-brand-900 text-white font-semibold">
                                     <tr>
-                                        <td colspan="4" class="text-center py-6 text-slate-400 italic">
-                                            No hay actuaciones registradas en la bitácora de este recurso.
-                                        </td>
+                                        <th class="px-4 py-3 whitespace-nowrap">Fecha</th>
+                                        <th class="px-4 py-3 whitespace-nowrap">Actuación</th>
+                                        <th class="px-4 py-3">Descripción</th>
+                                        <th class="px-4 py-3 whitespace-nowrap">Documento vinculado</th>
                                     </tr>
-                                }
-                                else
-                                {
-                                    @foreach (var act in listaActuaciones)
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 bg-white text-slate-700">
+                                    @if (!string.IsNullOrEmpty(errorActuaciones))
                                     {
-                                        <tr class="hover:bg-slate-50 transition">
-                                            <td class="px-4 py-2.5 whitespace-nowrap font-medium text-slate-900">
-                                                @act.FechaActuacion.ToString("dd/MM/yyyy")
-                                            </td>
-                                            <td class="px-4 py-2.5 whitespace-nowrap">
-                                                <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-50 text-brand-700">
-                                                    @act.Actuacion
-                                                </span>
-                                            </td>
-                                            <td class="px-4 py-2.5">
-                                                @act.Descripcion
-                                            </td>
-                                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
-                                                @if (!string.IsNullOrWhiteSpace(act.DocumentoVinculado) && act.DocumentoVinculado != "—")
-                                                {
-                                                    <span class="inline-flex items-center gap-1.5 text-brand-600 font-medium">
-                                                        <SvgIcon Name="file" CssClass="h-4 w-4 shrink-0" />
-                                                        @act.DocumentoVinculado
-                                                    </span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="text-slate-400">—</span>
-                                                }
+                                        <tr><td colspan="4" class="text-center py-6 text-rose-700" role="alert">@errorActuaciones</td></tr>
+                                    }
+                                    else if (!listaActuaciones.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="4" class="text-center py-6 text-slate-400 italic">
+                                                No hay actuaciones registradas en la bitácora de este recurso.
                                             </td>
                                         </tr>
                                     }
-                                }
-                            </tbody>
-                        </table>
+                                    else
+                                    {
+                                        @foreach (var act in listaActuaciones)
+                                        {
+                                            bool actExpandida = descripcionesBitacoraExpandidas.Contains(act.IdActuacion);
+                                            bool actEsLarga = !string.IsNullOrWhiteSpace(act.Descripcion) && (act.Descripcion.Length > 60 || act.Descripcion.Contains('\n'));
+
+                                            <tr class="hover:bg-slate-50 transition align-top">
+                                                <td class="px-4 py-2.5 whitespace-nowrap font-medium text-slate-900">
+                                                    @act.FechaActuacion.ToString("dd/MM/yyyy")
+                                                </td>
+                                                <td class="px-4 py-2.5 whitespace-nowrap">
+                                                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-brand-50 text-brand-700">
+                                                        @act.Actuacion
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-2.5 max-w-[320px]">
+                                                    @if (string.IsNullOrWhiteSpace(act.Descripcion))
+                                                    {
+                                                        <span class="text-slate-400 italic">Sin descripción</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="@(actExpandida ? "whitespace-pre-wrap break-words text-slate-700" : "truncate text-slate-600")"
+                                                             title="@act.Descripcion">
+                                                            @act.Descripcion
+                                                        </div>
+                                                        @if (actEsLarga)
+                                                        {
+                                                            <button type="button"
+                                                                    class="mt-0.5 text-[11px] font-semibold text-brand-600 hover:text-brand-800 hover:underline"
+                                                                    @onclick="() => AlternarDescripcionBitacora(act.IdActuacion)">
+                                                                @(actExpandida ? "Ver menos ▲" : "Ver más ▼")
+                                                            </button>
+                                                        }
+                                                    }
+                                                </td>
+                                                <td class="px-4 py-2.5 whitespace-nowrap text-slate-600">
+                                                    @if (!string.IsNullOrWhiteSpace(act.DocumentoVinculado) && act.DocumentoVinculado != "—")
+                                                    {
+                                                        <span class="inline-flex items-center gap-1.5 text-brand-600 font-medium">
+                                                            <SvgIcon Name="file" CssClass="h-4 w-4 shrink-0" />
+                                                            @act.DocumentoVinculado
+                                                        </span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-slate-400">—</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        }
                     </div>
 
                 </div>
@@ -647,10 +723,24 @@
 
     <!-- TABLA GENERAL DE ÚLTIMOS EXPEDIENTES -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200 space-y-3">
-            <h2 class="text-base font-bold text-slate-800">Últimos Registros / Modificaciones</h2>
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <h2 class="text-base font-bold text-slate-800">Últimos Registros / Modificaciones</h2>
+                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
+                    @(listaExpedientes?.Count ?? 0)
+                </span>
+            </div>
+            <button type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition"
+                    aria-expanded="@mostrarTablaUltimosRegistros.ToString().ToLowerInvariant()"
+                    @onclick="() => mostrarTablaUltimosRegistros = !mostrarTablaUltimosRegistros">
+                <span>@(mostrarTablaUltimosRegistros ? "Ocultar tabla" : "Desplegar tabla")</span>
+                <SvgIcon Name="chevron-down" CssClass="@($"h-4 w-4 transition-transform duration-200 {(mostrarTablaUltimosRegistros ? "rotate-180" : "")}")" />
+            </button>
         </div>
 
+        @if (mostrarTablaUltimosRegistros)
+        {
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs divide-y divide-slate-200">
                 <thead class="bg-slate-50 text-slate-600 uppercase font-semibold">
@@ -703,6 +793,7 @@
                 </tbody>
             </table>
         </div>
+        }
     </div>
     }
     <script>
@@ -736,6 +827,7 @@
 
     // Variables y alertas exclusivas para PDFs (Unificadas)
     private string nuevoDocTipo = "Acuerdo de admisión";
+    private string nuevoDocNombrePersonalizado = "";
     private DateTime nuevoDocFecha = DateTime.Today;
     private string nuevoDocDescripcion = "";
     private IBrowserFile? archivoPorSubir;
@@ -747,6 +839,8 @@
     private string nuevoDocUsuario = "";
     private CancellationTokenSource? ctsAlertaDoc;
     private List<ArchivoExpedienteDTO> documentosGuardados = new();
+    private bool mostrarTablaDocumentos = false;
+    private bool EsOtroDocumento => string.Equals(nuevoDocTipo, "Otro", StringComparison.OrdinalIgnoreCase);
 
     // Variables para la bitácora
     private DateTime nuevaActuacionFecha = DateTime.Today;
@@ -758,6 +852,8 @@
     private bool mensajeActuacionExito = true;
     private CancellationTokenSource? ctsAlertaActuacion;
     private List<BitacoraActuacionDTO> listaActuaciones = new();
+    private bool mostrarTablaBitacora = false;
+    private bool mostrarTablaUltimosRegistros = true;
 
     private string modeloOriginalJson = string.Empty;
     private bool archivosModificados = false;
@@ -767,7 +863,10 @@
     {
         get
         {
-            bool cambiosEnFormularioPDF = archivoPorSubir != null || !string.IsNullOrWhiteSpace(nuevoDocDescripcion);
+            bool cambiosEnFormularioPDF = archivoPorSubir != null
+                || !string.IsNullOrWhiteSpace(nuevoDocDescripcion)
+                || !string.IsNullOrWhiteSpace(nuevoDocUsuario)
+                || (EsOtroDocumento && !string.IsNullOrWhiteSpace(nuevoDocNombrePersonalizado));
             bool cambiosEnFormularioBitacora = !string.IsNullOrWhiteSpace(nuevaActuacionDescripcion);
 
             var jsonActual = JsonSerializer.Serialize(modelo);
@@ -797,7 +896,7 @@
         {
             usuarioSesionActual = "Usuario";
         }
-        nuevoDocUsuario = usuarioSesionActual;
+        nuevoDocUsuario = "";
 
         await CargarListaExpedientes();
         await CargarFoliosDisponibles();
@@ -834,6 +933,7 @@
     }
 
     private HashSet<int> descripcionesExpandidas = new();
+    private HashSet<int> descripcionesBitacoraExpandidas = new();
 
     private void AlternarDescripcion(int idArchivo)
     {
@@ -841,6 +941,80 @@
         {
             descripcionesExpandidas.Add(idArchivo);
         }
+    }
+
+    private void AlternarDescripcionBitacora(int idActuacion)
+    {
+        if (!descripcionesBitacoraExpandidas.Remove(idActuacion))
+        {
+            descripcionesBitacoraExpandidas.Add(idActuacion);
+        }
+    }
+
+    private static string SanitizarSegmentoNombre(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+            return string.Empty;
+
+        var invalidChars = System.IO.Path.GetInvalidFileNameChars();
+        var sb = new System.Text.StringBuilder(valor.Length);
+        foreach (char c in valor.Trim())
+        {
+            if (c == '/' || c == '\\')
+            {
+                sb.Append('-');
+            }
+            else if (Array.IndexOf(invalidChars, c) < 0)
+            {
+                sb.Append(c);
+            }
+        }
+
+        return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), @"\s+", " ").Trim(' ', '.');
+    }
+
+    private string ObtenerVistaPreviaNombreArchivo()
+    {
+        string etiqueta = EsOtroDocumento
+            ? (string.IsNullOrWhiteSpace(nuevoDocNombrePersonalizado)
+                ? "[Nombre del documento]"
+                : nuevoDocNombrePersonalizado.Trim())
+            : nuevoDocTipo;
+
+        if (etiqueta.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            etiqueta = etiqueta[..^4].Trim();
+        }
+
+        string docLimpio = EsOtroDocumento && string.IsNullOrWhiteSpace(nuevoDocNombrePersonalizado)
+            ? etiqueta
+            : SanitizarSegmentoNombre(etiqueta);
+
+        if (string.IsNullOrWhiteSpace(docLimpio))
+        {
+            docLimpio = "Documento";
+        }
+
+        string recursoLimpio = SanitizarSegmentoNombre(modelo.NumeroRecurso);
+        string baseSinExt = string.IsNullOrWhiteSpace(recursoLimpio)
+            ? docLimpio
+            : $"{docLimpio}-{recursoLimpio}";
+
+        var existentes = documentosGuardados
+            .Select(d => d.NombreArchivo)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        string candidato = $"{baseSinExt}.pdf";
+        if (!existentes.Contains(candidato))
+            return candidato;
+
+        int contador = 2;
+        while (existentes.Contains($"{baseSinExt} ({contador}).pdf"))
+        {
+            contador++;
+        }
+
+        return $"{baseSinExt} ({contador}).pdf";
     }
 
     private async Task CargarListaExpedientes()
@@ -986,8 +1160,14 @@
             modelo = JsonSerializer.Deserialize<ExpedienteRevisionDTO>(JsonSerializer.Serialize(exp)) ?? new ExpedienteRevisionDTO();
             archivosModificados = false;
 
-            // Garantiza que el usuario responsable siempre aparezca al editar
-            nuevoDocUsuario = usuarioSesionActual;
+            // Campos limpios y tablas contraídas al abrir/editar un expediente
+            nuevoDocUsuario = "";
+            nuevoDocNombrePersonalizado = "";
+            nuevoDocDescripcion = "";
+            mostrarTablaDocumentos = false;
+            mostrarTablaBitacora = false;
+            descripcionesExpandidas.Clear();
+            descripcionesBitacoraExpandidas.Clear();
 
             // Limpiamos los mensajes
             mensajeDoc = "";
@@ -1054,19 +1234,24 @@
 
         // Reset de PDFs
         documentosGuardados.Clear();
+        descripcionesExpandidas.Clear();
+        mostrarTablaDocumentos = false;
         archivoPorSubir = null;
         inputFileKey = Guid.NewGuid(); // Forzamos limpieza del HTML del archivo
         archivosModificados = false;
         mensajeDoc = "";
 
-        // Limpiamos los campos del formulario de carga, PERO conservamos al usuario
+        // Limpiamos todos los campos del formulario de carga
         nuevoDocTipo = "Acuerdo de admisión";
+        nuevoDocNombrePersonalizado = "";
         nuevoDocFecha = DateTime.Today;
         nuevoDocDescripcion = "";
-        nuevoDocUsuario = usuarioSesionActual; // Evita que desaparezca el usuario
+        nuevoDocUsuario = "";
 
         // Reset de Bitácora
         listaActuaciones.Clear();
+        descripcionesBitacoraExpandidas.Clear();
+        mostrarTablaBitacora = false;
         nuevaActuacionFecha = DateTime.Today;
         nuevaActuacionTipo = "Admisión";
         nuevaActuacionDescripcion = "";
@@ -1131,17 +1316,12 @@
 
     private async Task GuardarNuevoDocumento()
     {
-        // 1. Validar que exista un expediente guardado en base de datos
-        if (string.IsNullOrWhiteSpace(nuevoDocUsuario))
-        {
-            nuevoDocUsuario = usuarioSesionActual;
-        }
-
-        // 2. Validar campos obligatorios (Todos excepto nuevoDocDescripcion)
+        // Validar campos obligatorios (Todos excepto nuevoDocDescripcion)
         if (string.IsNullOrWhiteSpace(nuevoDocTipo) ||
             nuevoDocFecha == default ||
             string.IsNullOrWhiteSpace(nuevoDocUsuario) ||
-            archivoPorSubir == null)
+            archivoPorSubir == null ||
+            (EsOtroDocumento && string.IsNullOrWhiteSpace(nuevoDocNombrePersonalizado)))
         {
             MostrarMensajeDoc("Todos los campos marcados con (*) son obligatorios.", false);
             return;
@@ -1153,11 +1333,12 @@
         try
         {
             using var content = new MultipartFormDataContent();
-            content.Add(new StringContent(modelo.IdExpediente.ToString()), "idExpediente");
-            content.Add(new StringContent(nuevoDocTipo.Trim()), "tipoDocumento");
-            content.Add(new StringContent(nuevoDocFecha.ToString("yyyy-MM-dd")), "fechaDocumento");
-            content.Add(new StringContent(nuevoDocDescripcion?.Trim() ?? ""), "descripcion");
-            content.Add(new StringContent(nuevoDocUsuario.Trim()), "usuario");
+            content.Add(new StringContent(modelo.IdExpediente.ToString(), System.Text.Encoding.UTF8), "idExpediente");
+            content.Add(new StringContent(nuevoDocTipo.Trim(), System.Text.Encoding.UTF8), "tipoDocumento");
+            content.Add(new StringContent(nuevoDocFecha.ToString("yyyy-MM-dd"), System.Text.Encoding.UTF8), "fechaDocumento");
+            content.Add(new StringContent(nuevoDocDescripcion?.Trim() ?? "", System.Text.Encoding.UTF8), "descripcion");
+            content.Add(new StringContent(nuevoDocUsuario.Trim(), System.Text.Encoding.UTF8), "usuario");
+            content.Add(new StringContent(EsOtroDocumento ? nuevoDocNombrePersonalizado.Trim() : "", System.Text.Encoding.UTF8), "nombrePersonalizado");
 
             var fileContent = new StreamContent(archivoPorSubir.OpenReadStream(maxAllowedSize: 25 * 1024 * 1024));
             fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(archivoPorSubir.ContentType);
@@ -1167,21 +1348,53 @@
 
             if (resp.IsSuccessStatusCode)
             {
+                string? nombreGuardado = null;
+                try
+                {
+                    var resData = await resp.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+                    if (resData != null && resData.TryGetValue("nombreArchivo", out var nombre))
+                    {
+                        nombreGuardado = nombre;
+                    }
+                }
+                catch { }
+
                 archivosModificados = true;
                 inputFileKey = Guid.NewGuid(); // Limpia el selector de archivos
                 archivoPorSubir = null;
                 nuevoDocDescripcion = "";
+                nuevoDocUsuario = "";
+                nuevoDocNombrePersonalizado = "";
 
                 await CargarDocumentosDelExpediente(modelo.IdExpediente);
 
                 var expEnLista = listaExpedientes.FirstOrDefault(x => x.IdExpediente == modelo.IdExpediente);
                 if (expEnLista != null && string.IsNullOrEmpty(errorDocumentos)) { expEnLista.TotalDocumentos = documentosGuardados.Count; }
 
-                MostrarMensajeDoc($"Documento guardado exitosamente en el expediente {modelo.NumeroRecurso}.", true);
+                string detalleNombre = string.IsNullOrWhiteSpace(nombreGuardado) ? "" : $" ({nombreGuardado})";
+                MostrarMensajeDoc($"Documento guardado exitosamente{detalleNombre} en el expediente {modelo.NumeroRecurso}.", true);
             }
             else
             {
-                MostrarMensajeDoc("Error al intentar guardar el archivo en el servidor.", false);
+                string errorServidor = "Error al intentar guardar el archivo en el servidor.";
+                try
+                {
+                    var raw = await resp.Content.ReadAsStringAsync();
+                    if (!string.IsNullOrWhiteSpace(raw))
+                    {
+                        using var docJson = JsonDocument.Parse(raw);
+                        if (docJson.RootElement.TryGetProperty("mensaje", out var prop) && !string.IsNullOrWhiteSpace(prop.GetString()))
+                        {
+                            errorServidor = prop.GetString()!;
+                        }
+                        else
+                        {
+                            errorServidor = raw;
+                        }
+                    }
+                }
+                catch { }
+                MostrarMensajeDoc(errorServidor, false);
             }
         }
         catch (Exception ex)
@@ -1340,7 +1553,7 @@
                 Actuacion = nuevaActuacionTipo.Trim(),
                 Descripcion = nuevaActuacionDescripcion?.Trim() ?? string.Empty, // 👉 Opcional
                 DocumentoVinculado = string.IsNullOrWhiteSpace(nuevoDocumentoVinculado) ? null : nuevoDocumentoVinculado.Trim(),
-                Usuario = string.IsNullOrWhiteSpace(nuevoDocUsuario) ? "Usuario" : nuevoDocUsuario.Trim()
+                Usuario = string.IsNullOrWhiteSpace(usuarioSesionActual) ? "Usuario" : usuarioSesionActual.Trim()
             };
 
             var resp = await Http.PostAsJsonAsync("api/RecursoRevision/Expediente/Bitacora", dto);
