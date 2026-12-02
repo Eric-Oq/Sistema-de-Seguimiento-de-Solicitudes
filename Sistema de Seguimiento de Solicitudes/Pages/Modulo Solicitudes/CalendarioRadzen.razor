@@ -61,6 +61,10 @@
         {
             <LoadingContent Variant="calendar" Sections="1" Fields="35" />
         }
+        else if (!string.IsNullOrEmpty(errorCarga))
+        {
+            <div role="alert">@errorCarga</div>
+        }
         else
         {
         <RadzenScheduler @ref="@scheduler"
@@ -86,6 +90,7 @@
 @code {
     RadzenScheduler<EventoSolicitud>? scheduler;
     private bool cargandoInicial = true;
+    private string errorCarga = string.Empty;
 
     bool showHeader = true;
 
@@ -100,37 +105,10 @@
     DateTime? fechaSeleccionada;
     List<DateTime> diasApagadosManualmente = new();
 
-    private DateTime CalcularFechaLimite(DateTime inicio, int dias)
-    {
-        var fecha = inicio.Date;
-        while (dias > 0)
-        {
-            fecha = fecha.AddDays(1);
-            if (EsDiaLaborable(fecha))
-            {
-                dias--;
-            }
-        }
-        return fecha;
-    }
-    
-    private readonly List<DateTime> diasFestivos = new List<DateTime>
-    {
-        new DateTime(DateTime.Now.Year, 1, 1),
-        new DateTime(DateTime.Now.Year, 2, 5),
-        new DateTime(DateTime.Now.Year, 3, 21),
-        new DateTime(DateTime.Now.Year, 5, 1),
-        new DateTime(DateTime.Now.Year, 9, 16),
-        new DateTime(DateTime.Now.Year, 11, 2),
-        new DateTime(DateTime.Now.Year, 11, 20),
-        new DateTime(DateTime.Now.Year, 12, 12),
-        new DateTime(DateTime.Now.Year, 12, 25),
-        new DateTime(DateTime.Now.Year, 12, 24),
-        new DateTime(DateTime.Now.Year, 12, 31)
-    };
-
     protected override async Task OnInitializedAsync()
     {
+        try
+        {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         usuarioActual = authState.User;
 
@@ -146,48 +124,29 @@
             .ToList();
 
         eventos = MapearEventos(expedienteList);
-        cargandoInicial = false;
+        }
+        catch (Exception ex) { errorCarga = $"No fue posible cargar el calendario: {ex.Message}"; }
+        finally { cargandoInicial = false; }
     }
 
     private List<EventoSolicitud> MapearEventos(List<ExpedienteDTO> expedientes)
     {
         var listaEventos = new List<EventoSolicitud>();
 
-        foreach (var expediente in expedientes.Where(e => e?.FechaInicio != null))
+        foreach (var expediente in expedientes)
         {
-            DateTime inicio = expediente.FechaInicio;
-
-            int diasCalculo = 20;
-            
-            if (expediente.Ampliacion?.ToUpper() == "SI")
-            {
-                diasCalculo += 10;
-            }
-
-            DateTime fechaFin = CalcularFechaLimite(inicio, diasCalculo);
-
-            if (expediente.Prevencion == true && expediente.FechaLimitePrevencion10dias.HasValue)
-            {
-                fechaFin = expediente.FechaLimitePrevencion10dias.Value;
-            }
-            else if (expediente.Ampliacion?.ToUpper() == "SI" && expediente.FechaLimiteRespuesta20dias.HasValue)
-            {
-                fechaFin = expediente.FechaLimiteRespuesta20dias.Value;
-            }
-            else if (expediente.FechaLimiteRespuesta20dias.HasValue)
-            {
-                fechaFin = expediente.FechaLimiteRespuesta20dias.Value;
-            }
-            else if (expediente.FechaLimiteRespuesta10dias.HasValue)
-            {
-                fechaFin = expediente.FechaLimiteRespuesta10dias.Value;
-            }
+            DateTime? fechaFin = expediente.Prevencion && !expediente.FechaContestacionPrevencion.HasValue
+                && expediente.FechaLimitePrevencion10dias.HasValue
+                ? expediente.FechaLimitePrevencion10dias
+                : expediente.FechaLimiteRespuesta10dias ?? expediente.FechaLimiteRespuesta20dias;
+            if (!fechaFin.HasValue) continue;
 
             listaEventos.Add(new EventoSolicitud
             {
                 Title = $"{expediente.Folio} - {expediente.NombreSolicitante}", // 🔥 GUION NORMAL AQUÍ
-                Start = fechaFin.Date,
-                End = fechaFin.Date.AddHours(23).AddMinutes(59),
+                ExpedienteId = expediente.Id,
+                Start = fechaFin.Value.Date,
+                End = fechaFin.Value.Date.AddHours(23).AddMinutes(59),
                 TipoSolicitud = expediente.TipoSolicitud ?? "",
                 TienePrevencion = expediente.Prevencion,
                 EsUrgente = false
@@ -201,16 +160,16 @@
     {
         if (fechaSeleccionada.HasValue)
         {
+            try
+            {
             var fecha = fechaSeleccionada.Value.Date;
 
             if (diasApagadosManualmente.Contains(fecha))
             {
-                diasApagadosManualmente.Remove(fecha);
                 await CalendarioService.EliminarDiaInhabil(fecha);
             }
             else
             {
-                diasApagadosManualmente.Add(fecha);
                 await CalendarioService.GuardarDiaInhabil(new DiaInhabilManualDTO { Fecha = fecha });
             }
 
@@ -221,6 +180,8 @@
 
             eventos = MapearEventos(expedienteList);
             scheduler?.Reload();
+            }
+            catch (Exception ex) { await Messages.ErrorAsync($"No fue posible actualizar el día inhábil: {ex.Message}"); }
         }
     }
 
@@ -235,7 +196,8 @@
 
         await DialogService.OpenAsync<VerEventosVencimiento>("Vencimientos Críticos", new Dictionary<string, object>
         {
-            { "Eventos", eventosVencidos }
+            { "Eventos", eventosVencidos },
+            { "DiasInhabiles", diasApagadosManualmente }
         }, new DialogOptions { Width = "900px", Height = "650px", CssClass = "pro-dialog" });
     }
 
@@ -243,24 +205,12 @@
     {
         return fecha.DayOfWeek != DayOfWeek.Saturday &&
                fecha.DayOfWeek != DayOfWeek.Sunday &&
-               !diasFestivos.Contains(fecha.Date) &&
                !diasApagadosManualmente.Contains(fecha.Date);
     }
 
     private int CalcularDiasHabiles(DateTime inicio, DateTime fin)
     {
-        int dias = 0;
-        DateTime fecha = inicio;
-        int step = fin >= inicio ? 1 : -1;
-        DateTime endDate = fin.AddDays(step);
-
-        while (fecha != endDate)
-        {
-            if (EsDiaLaborable(fecha)) dias += step;
-            fecha = fecha.AddDays(step);
-        }
-
-        return dias;
+        return ReglasSolicitud.DiasHabilesRestantes(inicio, fin, diasApagadosManualmente);
     }
 
     void OnAppointmentRender(SchedulerAppointmentRenderEventArgs<EventoSolicitud> args)
@@ -291,10 +241,7 @@
         try
         {
             // 1. Extraemos el folio usando un guion normal
-            var folioExtraido = args.Data.Title.Split('-')[0].Trim();
-
-            // 2. Buscamos el expediente original asegurándonos de quitar espacios vacíos
-            var expedienteEncontrado = listaExpedientesGlobal.FirstOrDefault(e => e.Folio != null && e.Folio.Trim() == folioExtraido);
+            var expedienteEncontrado = listaExpedientesGlobal.FirstOrDefault(e => e.Id == args.Data.ExpedienteId);
 
             // 3. Si lo encontramos, redirigimos
             if (expedienteEncontrado != null)
@@ -304,7 +251,7 @@
             else
             {
                 // 4. Si falla, ahora te avisará qué folio intentó buscar
-                await Messages.ErrorAsync($"No se encontró en memoria el folio '{folioExtraido}'.");
+                await Messages.ErrorAsync("No se encontró el expediente del evento.");
             }
         }
         catch (Exception ex)

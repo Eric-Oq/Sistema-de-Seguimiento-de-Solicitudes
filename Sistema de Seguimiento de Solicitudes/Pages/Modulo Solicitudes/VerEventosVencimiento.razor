@@ -3,6 +3,7 @@
 @using Sistema_de_Seguimiento_de_Solicitudes.Models
 @using System.Text
 @using System
+@using SolicitudesShared
 
 @inject IJSRuntime JS
 
@@ -115,6 +116,7 @@
 
 @code {
     [Parameter] public List<EventoSolicitud> Eventos { get; set; } = new();
+    [Parameter] public List<DateTime> DiasInhabiles { get; set; } = new();
 
     protected override void OnInitialized()
     {
@@ -151,43 +153,11 @@
 
         var xlsxBytes = Encoding.UTF8.GetBytes(xlsx.ToString());
         var base64 = Convert.ToBase64String(xlsxBytes);
-        await JS.InvokeVoidAsync("downloadFileFromBytes", nombre, base64);
+        await JS.InvokeVoidAsync("downloadCsvFromBytes", nombre, base64);
     }
 
     private int CalcularDiasHabiles(DateTime inicio, DateTime fin)
     {
-        int dias = 0;
-        int signo = Math.Sign((fin - inicio).Days);
-        if (signo == 0) return 0; // Evita ciclos infinitos si es hoy
-
-        DateTime fecha = inicio;
-
-        while (fecha != fin.AddDays(signo))
-        {
-            if (fecha.DayOfWeek != DayOfWeek.Saturday &&
-                fecha.DayOfWeek != DayOfWeek.Sunday &&
-                !diasFestivos.Contains(fecha.Date))
-            {
-                dias += signo;
-            }
-            fecha = fecha.AddDays(signo);
-        }
-
-        return dias;
+        return ReglasSolicitud.DiasHabilesRestantes(inicio, fin, DiasInhabiles);
     }
-
-    private readonly List<DateTime> diasFestivos = new()
-    {
-        new DateTime(DateTime.Now.Year, 1, 1),
-        new DateTime(DateTime.Now.Year, 2, 5),
-        new DateTime(DateTime.Now.Year, 3, 21),
-        new DateTime(DateTime.Now.Year, 5, 1),
-        new DateTime(DateTime.Now.Year, 9, 16),
-        new DateTime(DateTime.Now.Year, 11, 2),
-        new DateTime(DateTime.Now.Year, 11, 20),
-        new DateTime(DateTime.Now.Year, 12, 12),
-        new DateTime(DateTime.Now.Year, 12, 24),
-        new DateTime(DateTime.Now.Year, 12, 25),
-        new DateTime(DateTime.Now.Year, 12, 31),
-    };
 }

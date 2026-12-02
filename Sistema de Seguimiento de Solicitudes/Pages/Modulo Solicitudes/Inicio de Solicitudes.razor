@@ -15,6 +15,7 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
 @inject IExpedienteService ExpedienteService
+@inject ICalendarioService CalendarioService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 
 <PageTitle>Seguimiento de solicitudes</PageTitle>
@@ -64,7 +65,7 @@
                     </div>
                     <div class="card-info">
                         <span class="count-text text-rose">@solicitudesRojas.Count</span>
-                        <span class="status-label">Menos de 2 días</span>
+                        <span class="status-label">0 a 2 días hábiles</span>
                     </div>
                     <MudIcon Icon="@(selectedStatus == 2 ? Icons.Material.Filled.KeyboardArrowUp : Icons.Material.Filled.KeyboardArrowDown)" Class="expand-icon" />
                 </button>
@@ -81,7 +82,7 @@
                     </div>
                     <div class="card-info">
                         <span class="count-text text-amber">@solicitudesAmarillas.Count</span>
-                        <span class="status-label">Menos de 5 días</span>
+                        <span class="status-label">3 a 5 días hábiles</span>
                     </div>
                     <MudIcon Icon="@(selectedStatus == 1 ? Icons.Material.Filled.KeyboardArrowUp : Icons.Material.Filled.KeyboardArrowDown)" Class="expand-icon" />
                 </button>
@@ -98,7 +99,7 @@
                     </div>
                     <div class="card-info">
                         <span class="count-text text-emerald">@solicitudesVerdes.Count</span>
-                        <span class="status-label">Mayor a 6 días</span>
+                        <span class="status-label">6 días hábiles o más</span>
                     </div>
                     <MudIcon Icon="@(selectedStatus == 0 ? Icons.Material.Filled.KeyboardArrowUp : Icons.Material.Filled.KeyboardArrowDown)" Class="expand-icon" />
                 </button>
@@ -129,7 +130,7 @@
                 <div class="list-wrapper">
                     @foreach (var solicitud in lista)
                     {
-                        int diasRestantes = GetTiempoRestante(solicitud.FechaInicioTramite);
+                        int diasRestantes = GetTiempoRestante(solicitud.FechaLimiteRespuesta);
                         string badgeClass = theme == "slate" ? "badge-slate" :
                         theme == "rose" ? "badge-rose" :
                         theme == "amber" ? "badge-amber" : "badge-emerald";
@@ -173,12 +174,14 @@
     private List<Expediente> solicitudesVerdes = new();
 
     List<ExpedienteDTO>? listaExpedientes = null;
+    private List<DateTime> diasInhabiles = new();
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
             listaExpedientes = await ExpedienteService.Lista();
+            diasInhabiles = (await CalendarioService.ObtenerDiasInhabiles()).Select(d => d.Fecha.Date).ToList();
             ClasificarSolicitudes();
         }
         catch (Exception ex)
@@ -200,18 +203,25 @@
         {
             foreach (var dto in listaExpedientes)
             {
+                if (dto.Estado is "TERMINADA" or "DESECHADA" or "CANCELADA") continue;
+                var fechaLimite = dto.Prevencion && !dto.FechaContestacionPrevencion.HasValue
+                    && dto.FechaLimitePrevencion10dias.HasValue
+                    ? dto.FechaLimitePrevencion10dias
+                    : dto.FechaLimiteRespuesta10dias ?? dto.FechaLimiteRespuesta20dias;
+                if (!fechaLimite.HasValue) continue;
                 var exp = new Expediente
                 {
                     Id = dto.Id,
                     Folio = dto.Folio ?? "S/F",
                     Nombre = dto.NombreSolicitante ?? "Sin nombre registrado",
                     FechaInicioTramite = dto.FechaInicio,
-                    Estatus = dto.Estado ?? ""
+                    Estatus = dto.Estado ?? "",
+                    FechaLimiteRespuesta = fechaLimite
                 };
 
-                if (exp.FechaInicioTramite != DateTime.MinValue)
+                if (exp.FechaLimiteRespuesta.HasValue)
                 {
-                    int diasRestantes = GetTiempoRestante(exp.FechaInicioTramite);
+                    int diasRestantes = GetTiempoRestante(exp.FechaLimiteRespuesta);
                     if (diasRestantes < 0) solicitudesGrises.Add(exp);
                     else if (diasRestantes < 3) solicitudesRojas.Add(exp);
                     else if (diasRestantes < 6) solicitudesAmarillas.Add(exp);
@@ -221,11 +231,11 @@
         }
     }
 
-    private int GetTiempoRestante(DateTime? fechaInicio)
+    private int GetTiempoRestante(DateTime? fechaLimite)
     {
-        if (!fechaInicio.HasValue) return 0;
-        DateTime fechaVencimiento = fechaInicio.Value.AddDays(30);
-        return (fechaVencimiento.Date - DateTime.Now.Date).Days;
+        if (!fechaLimite.HasValue) return 0;
+        int dias = ReglasSolicitud.DiasHabilesRestantes(DateTime.Today, fechaLimite.Value, diasInhabiles);
+        return fechaLimite.Value.Date < DateTime.Today && dias == 0 ? -1 : dias;
     }
 
     private void ToggleVisibility(int index) => selectedStatus = selectedStatus == index ? null : index;
