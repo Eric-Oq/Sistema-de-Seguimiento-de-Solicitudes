@@ -33,7 +33,7 @@
                 <select class="pro-select" @bind="estadoSeleccionado">
                     <option value="">Todos los estados</option>
                     <option value="INICIO">Inicio</option>
-                    <option value="EN PROCESO">En Proceso</option>
+                    <option value="PROCESO">Proceso</option>
                     <option value="EN PREVENCIÓN">En Prevención</option>
                     <option value="EN AMPLIACIÓN">En Ampliación</option>
                     <option value="TERMINADA">Terminada</option>
@@ -187,7 +187,9 @@
              (!string.IsNullOrEmpty(s.NombreSolicitante) && s.NombreSolicitante.Contains(busqueda, StringComparison.OrdinalIgnoreCase)) ||
              (!string.IsNullOrEmpty(s.Folio) && s.Folio.Contains(busqueda, StringComparison.OrdinalIgnoreCase)))
          &&
-         (string.IsNullOrWhiteSpace(estadoSeleccionado) || (s.Estado != null && s.Estado.ToUpper() == estadoSeleccionado))
+         (string.IsNullOrWhiteSpace(estadoSeleccionado) ||
+             (s.Estado != null && (s.Estado.ToUpper() == estadoSeleccionado ||
+                 (estadoSeleccionado == "PROCESO" && s.Estado.ToUpper() == "EN PROCESO"))))
          &&
          (!filtroFechaDia.HasValue || s.FechaInicio.Date == filtroFechaDia.Value.Date)
          &&
@@ -223,10 +225,7 @@
     {
         var todas = await ExpedienteService.Lista();
         
-        var estadosValidos = new[] { "INICIO", "EN PROCESO", "EN PREVENCIÓN", "EN AMPLIACIÓN", "TERMINADA", "DESECHADA", "CANCELADA" };
-        
         SolicitudesHistorial = todas
-            .Where(e => !string.IsNullOrEmpty(e.Estado) && estadosValidos.Contains(e.Estado.ToUpper()))
             .OrderByDescending(e => e.FechaInicio)
             .ToList();
         cargandoInicial = false;
@@ -269,6 +268,7 @@
     {
         "INICIO" => "st-inicio",
         "EN PROCESO" => "st-proceso",
+        "PROCESO" => "st-proceso",
         "EN PREVENCIÓN" => "st-prevencion",
         "EN AMPLIACIÓN" => "st-ampliacion",
         "TERMINADA" => "st-terminada",
@@ -282,26 +282,7 @@
         var estado = string.IsNullOrWhiteSpace(estadoSeleccionado) ? "TODOS_LOS_ESTADOS" : estadoSeleccionado.Replace(" ", "_");
         var hora = DateTime.Now.ToString("HH꞉mm꞉ss");
 
-        string fechaFiltro;
-
-        if (filtroFechaDia.HasValue)
-        {
-            fechaFiltro = filtroFechaDia.Value.ToString("dd-MM-yyyy");
-        }
-        else if (filtroMes.HasValue && filtroAno.HasValue)
-        {
-            var mesNombre = System.Globalization.CultureInfo.GetCultureInfo("es-MX").DateTimeFormat.GetMonthName(filtroMes.Value);
-            fechaFiltro = $"{mesNombre}-{filtroAno}";
-        }
-        else if (filtroAno.HasValue)
-        {
-            fechaFiltro = filtroAno.Value.ToString();
-        }
-        else
-        {
-            var mesNombreActual = System.Globalization.CultureInfo.GetCultureInfo("es-MX").DateTimeFormat.GetMonthName(DateTime.Now.Month);
-            fechaFiltro = $"{mesNombreActual}-{DateTime.Now.Year}";
-        }
+        string fechaFiltro = DescripcionFiltroFecha();
 
         var nombre = $"Reporte_{estado}_{fechaFiltro}_{hora}.xlsx";
         var base64 = await ObtenerExcelComoBase64();
@@ -329,23 +310,14 @@
     private void AgregarTituloYEncabezado(IXLWorksheet worksheet)
     {
         var estado = string.IsNullOrWhiteSpace(estadoSeleccionado) ? "TODOS LOS ESTADOS" : estadoSeleccionado;
-        string fechaFiltro;
-
-        if (filtroFechaDia.HasValue)
-            fechaFiltro = filtroFechaDia.Value.ToString("dd/MM/yyyy");
-        else if (filtroMes.HasValue && filtroAno.HasValue)
-            fechaFiltro = $"{CultureInfo.GetCultureInfo("es-MX").DateTimeFormat.GetMonthName(filtroMes.Value)} {filtroAno}";
-        else if (filtroAno.HasValue)
-            fechaFiltro = filtroAno.Value.ToString();
-        else
-            fechaFiltro = $"{CultureInfo.GetCultureInfo("es-MX").DateTimeFormat.GetMonthName(DateTime.Now.Month)} {DateTime.Now.Year}";
+        string fechaFiltro = DescripcionFiltroFecha();
 
         worksheet.Cell("A1").Value = $"Reporte de Solicitudes - Estado: {estado} - Filtro: {fechaFiltro}";
         worksheet.Range("A1:AK1").Merge().Style
             .Font.SetBold()
             .Font.SetFontSize(18)
             .Font.SetFontColor(XLColor.White)
-            .Fill.SetBackgroundColor(XLColor.BlueGray)
+            .Fill.SetBackgroundColor(XLColor.FromHtml("#163644"))
             .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center)
             .Alignment.SetVertical(XLAlignmentVerticalValues.Center);
 
@@ -354,7 +326,7 @@
             .Font.SetItalic()
             .Font.SetFontSize(11)
             .Font.SetFontColor(XLColor.White)
-            .Fill.SetBackgroundColor(XLColor.BlueGray)
+            .Fill.SetBackgroundColor(XLColor.FromHtml("#247277"))
             .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
 
         var headers = new[] {
@@ -363,7 +335,8 @@
         "Limite de respuesta con ampliación", "Estado", "Fecha Respuesta", "Promedio Días", "¿Prevención?", "Subsanación",
         "Límite Prevención", "Recibida", "Recepción Manual", "Modo Respuesta", "Correo", "Contenido",
         "Área Poseedora", "Materia", "Ciudad", "Temática", "Temática Específica", "Sentido Respuesta",
-        "Precisión Sentido", "Entrega", "Cobro", "Recurso", "N° Recurso", "Datos Recurso", "Nota"
+        "Precisión Sentido", "Entrega", "Cobro", "Recurso", "N° Recurso", "Datos Recurso", "Nota",
+        "Partido Judicial", "Fecha Prevención", "Fecha Contestación Prevención"
     };
 
         var headerRow = worksheet.Row(4);
@@ -375,7 +348,7 @@
                 .Font.SetBold()
                 .Font.SetFontSize(16)
                 .Font.SetFontColor(XLColor.White)
-                .Fill.SetBackgroundColor(XLColor.DarkBlue)
+                .Fill.SetBackgroundColor(XLColor.FromHtml("#163644"))
                 .Border.SetOutsideBorder(XLBorderStyleValues.Thin)
                 .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
         }
@@ -400,8 +373,8 @@
             worksheet.Cell(row, 8).Value = s.FechaInicio.ToString("dd/MM/yyyy");
             worksheet.Cell(row, 9).Value = s.FechaLimiteRespuesta10dias?.ToString("dd/MM/yyyy");
             worksheet.Cell(row, 10).Value = s.Ampliacion;
-            worksheet.Cell(row, 11).Value = s.NumeroSesionComiteAmpliacion;
-            worksheet.Cell(row, 12).Value = s.FechaSesionComiteAmpliacion?.ToString("dd/MM/yyyy");
+            worksheet.Cell(row, 11).Value = string.Join(", ", s.SesionesComite.Select(x => x.NumeroSesion?.ToString() ?? "—"));
+            worksheet.Cell(row, 12).Value = string.Join(", ", s.SesionesComite.Select(x => x.FechaSesion?.ToString("dd/MM/yyyy") ?? "—"));
             worksheet.Cell(row, 13).Value = s.FechaLimiteRespuesta20dias?.ToString("dd/MM/yyyy");
             worksheet.Cell(row, 14).Value = s.Estado;
             worksheet.Cell(row, 15).Value = s.FechaRespuesta?.ToString("dd/MM/yyyy");
@@ -427,15 +400,27 @@
             worksheet.Cell(row, 35).Value = s.NumeroRecursoRevision;
             worksheet.Cell(row, 36).Value = s.DatosRecursoRevision;
             worksheet.Cell(row, 37).Value = s.Nota;
+            worksheet.Cell(row, 38).Value = s.PartidoJudicial;
+            worksheet.Cell(row, 39).Value = s.FechaPrevencion?.ToString("dd/MM/yyyy");
+            worksheet.Cell(row, 40).Value = s.FechaContestacionPrevencion?.ToString("dd/MM/yyyy");
 
             // Borde a cada fila
-            for (int col = 1; col <= 37; col++)
+            for (int col = 1; col <= 40; col++)
             {
                 worksheet.Cell(row, col).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
             }
 
             row++;
         }
+    }
+
+    private string DescripcionFiltroFecha()
+    {
+        var partes = new List<string>();
+        if (filtroFechaDia.HasValue) partes.Add(filtroFechaDia.Value.ToString("dd-MM-yyyy"));
+        if (filtroMes.HasValue) partes.Add(CultureInfo.GetCultureInfo("es-MX").DateTimeFormat.GetMonthName(filtroMes.Value));
+        if (filtroAno.HasValue) partes.Add(filtroAno.Value.ToString());
+        return partes.Count == 0 ? "Histórico General" : string.Join("-", partes);
     }
 
     private void PrevPage()
