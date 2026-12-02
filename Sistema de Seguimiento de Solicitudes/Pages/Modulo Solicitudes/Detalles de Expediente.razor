@@ -47,7 +47,7 @@
             </button>
             @if (!EsSoloConsulta)
             {
-                <button class="btn-primary detail-header-action" type="button" @onclick="ForzarGuardado">
+                <button class="btn-primary detail-header-action" type="button" disabled="@guardando" @onclick="ForzarGuardado">
                     <MudIcon Icon="@Icons.Material.Filled.Save" Style="width: 18px; height: 18px; flex-shrink: 0; margin-right: 6px;" /> Guardar Cambios
                 </button>
             }
@@ -76,7 +76,7 @@
 
                 <div class="card-section">
                     <h3 class="section-title">
-                        <MudIcon Icon="@Icons.Material.Filled.Description" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #4f46e5;" />
+                        <MudIcon Icon="@Icons.Material.Filled.Description" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #247277;" />
                         Datos Generales
                     </h3>
 
@@ -116,12 +116,12 @@
                         </div>
 
                         <div class="input-group">
-                            <label>Ciudad del Solicitante</label>
-                            <InputSelect class="modern-input" @bind-Value="Expediente.Ciudad" disabled="@EsSoloConsulta">
-                                <option disabled selected value="">-- Seleccione --</option>
-                                @foreach (var ciudad in Catalogos.Ciudades)
+                            <label>Partido Judicial</label>
+                            <InputSelect class="modern-input" @bind-Value="Expediente.PartidoJudicial" disabled="@EsSoloConsulta">
+                                <option value="">-- Seleccione --</option>
+                                @foreach (var partido in ReglasSolicitud.PartidosJudiciales)
                                 {
-                                    <option value="@ciudad">@ciudad</option>
+                                    <option value="@partido">@partido</option>
                                 }
                             </InputSelect>
                         </div>
@@ -154,7 +154,7 @@
 
                         <div class="input-group">
                             <label>Fecha de Inicio</label>
-                            <InputDate class="modern-input" @bind-Value="Expediente.FechaInicioTramite" disabled="@EsSoloConsulta" />
+                            <InputDate class="modern-input" @bind-Value="Expediente.FechaInicioTramite" @bind-Value:after="ActualizarFechaLimite" disabled="@EsSoloConsulta" />
                         </div>
 
                         <div class="input-group">
@@ -203,6 +203,14 @@
                             </InputSelect>
                         </div>
 
+                        <div class="input-group span-2">
+                            <label>Fecha de prevención</label>
+                            <InputDate class="modern-input" @bind-Value="Expediente.FechaPrevencion" @bind-Value:after="ActualizarFechaPrevencion" disabled="@(Expediente.Prevencion != "Si" || EsSoloConsulta)" />
+                        </div>
+                        <div class="input-group span-2">
+                            <label>Fecha de contestación de prevención</label>
+                            <InputDate class="modern-input" @bind-Value="Expediente.FechaContestacionPrevencion" @bind-Value:after="ActualizarFechaLimite" disabled="@(Expediente.Prevencion != "Si" || EsSoloConsulta)" />
+                        </div>
                         <div class="input-group span-2">
                             <label>Fecha Límite para Prevención</label>
                             <InputDate class="modern-input input-readonly" @bind-Value="Expediente.FechaLimitePrevencion" disabled />
@@ -261,14 +269,11 @@
                             </InputSelect>
                         </div>
 
-                        @if (Expediente.ComoDeseaRecibirRespuestaPersonaSolicitante == "CORREO ELECTRÓNICO")
-                        {
-                            <div class="input-group span-2">
-                                <label>Ingresa el Correo Electrónico</label>
-                                <InputText class="modern-input" @bind-Value="Expediente.CorreoElectronico" disabled="@EsSoloConsulta" placeholder="ejemplo@correo.com" />
-                            </div>
-                        }
-                        else if (Expediente.ComoDeseaRecibirRespuestaPersonaSolicitante == "CUALQUIER OTRO MEDIO ELECTRÓNICO")
+                        <div class="input-group span-2">
+                            <label>Correo electrónico del solicitante</label>
+                            <InputText class="modern-input" @bind-Value="Expediente.CorreoElectronico" disabled="@EsSoloConsulta" placeholder="ejemplo@correo.com" />
+                        </div>
+                        @if (Expediente.ComoDeseaRecibirRespuestaPersonaSolicitante == "CUALQUIER OTRO MEDIO ELECTRÓNICO")
                         {
                             <div class="input-group span-2">
                                 <label>Especifique otro medio de entrega</label>
@@ -280,20 +285,13 @@
 
                 <div class="card-section">
                     <h3 class="section-title">
-                        <MudIcon Icon="@Icons.Material.Filled.Category" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #8b5cf6;" />
+                        <MudIcon Icon="@Icons.Material.Filled.Category" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #163644;" />
                         Clasificación de la Información
                     </h3>
 
                     <div class="form-grid">
                         <div class="input-group span-2">
-                            <label>Área Poseedora de la Información</label>
-                            <InputSelect class="modern-input" @bind-Value="Expediente.AreaInformacion" disabled="@EsSoloConsulta">
-                                <option disabled selected value="">-- Seleccione un Área --</option>
-                                @foreach (var area in CatalogoAreas)
-                                {
-                                    <option value="@area">@area</option>
-                                }
-                            </InputSelect>
+                            <AreasPoseedoras Seleccionadas="Expediente.AreasPoseedoras" SoloLectura="EsSoloConsulta" />
                         </div>
 
                         <div class="input-group">
@@ -452,13 +450,12 @@
                             <label>Estatus Actual</label>
                             <InputSelect class="modern-input fw-bold text-primary" @bind-Value="Expediente.Estatus" disabled="@EsSoloConsulta">
                                 <option disabled selected value="">-- Seleccione --</option>
-                                <option value="INICIO">INICIO</option>
-                                <option value="EN PROCESO">EN PROCESO</option>
-                                <option value="EN PREVENCIÓN">EN PREVENCIÓN</option>
-                                <option value="EN AMPLIACIÓN">EN AMPLIACIÓN</option>
+                                @if (!string.IsNullOrEmpty(Expediente.Estatus) && Expediente.Estatus != "PROCESO" && Expediente.Estatus != "TERMINADA")
+                                {
+                                    <option value="@Expediente.Estatus" disabled>@Expediente.Estatus (histórico)</option>
+                                }
+                                <option value="PROCESO">PROCESO</option>
                                 <option value="TERMINADA">TERMINADA</option>
-                                <option value="DESECHADA">DESECHADA</option>
-                                <option value="CANCELADA">CANCELADA</option>
                             </InputSelect>
                         </div>
 
@@ -501,27 +498,22 @@
                         </div>
 
                         <div class="input-group">
-                            <label>Cobro (Monto o N/A)</label>
-                            <InputText class="modern-input" @bind-Value="Expediente.Cobro" disabled="@EsSoloConsulta" placeholder="Ej. N/A o $150.00" />
+                            <label>Cobro</label>
+                            <InputSelect class="modern-input" @bind-Value="Expediente.Cobro" disabled="@EsSoloConsulta">
+                                @if (!string.IsNullOrEmpty(Expediente.Cobro) && Expediente.Cobro != "SI" && Expediente.Cobro != "NO")
+                                {
+                                    <option value="@Expediente.Cobro" disabled>@Expediente.Cobro (histórico)</option>
+                                }
+                                <option value="SI">SI</option>
+                                <option value="NO">NO</option>
+                            </InputSelect>
                         </div>
                         <div class="input-group">
     <label>Días de Promedio</label>
     <InputNumber class="modern-input" @bind-Value="Expediente.PromedioDiasRespuesta" disabled="@EsSoloConsulta" placeholder="Ej. 15" />
 </div>
 
-                        @if (Expediente.Ampliacion == "Si")
-                        {
-                            <div class="divider span-2"></div>
-                            <div class="input-group">
-                                <label>N° Sesión Comité (Ampliación)</label>
-                                <InputNumber class="modern-input" @bind-Value="Expediente.NumeroSesionComiteAmpliacion" disabled="@EsSoloConsulta" />
-                            </div>
-
-                            <div class="input-group">
-                                <label>Fecha Sesión Comité</label>
-                                <InputDate class="modern-input" @bind-Value="Expediente.FechaSesionComiteAmpliacion" disabled="@EsSoloConsulta" />
-                            </div>
-                        }
+                        <SesionesComite Sesiones="Expediente.SesionesComite" Habilitado="@RequiereComite()" SoloLectura="EsSoloConsulta" />
                     </div>
                 </div>
 
@@ -625,6 +617,7 @@
     private bool EsSoloConsulta => Usuario?.IsInRole("CONSULTA") ?? false;
 
     private Expediente Expediente { get; set; } = new Expediente();
+    private byte[]? versionOriginal;
     private bool cargandoInicial = true;
     private List<DateTime> DiasInhabiles { get; set; } = new();
 
@@ -642,6 +635,7 @@
 
         if (expedienteDTO != null)
         {
+            versionOriginal = expedienteDTO.Version;
             Expediente = new Expediente
             {
                 Id = expedienteDTO.Id,
@@ -653,9 +647,11 @@
                 FechaInicioTramite = expedienteDTO.FechaInicio,
                 FechaLimiteRespuesta = expedienteDTO.FechaLimiteRespuesta10dias ?? expedienteDTO.FechaLimiteRespuesta20dias,
                 Ampliacion = expedienteDTO.Ampliacion ?? string.Empty,
-                Estatus = expedienteDTO.Estado ?? string.Empty,
+                Estatus = expedienteDTO.Estado == "EN PROCESO" ? "PROCESO" : expedienteDTO.Estado ?? string.Empty,
                 FechaRespuesta = expedienteDTO.FechaRespuesta,
                 Prevencion = expedienteDTO.Prevencion ? "Si" : "No",
+                FechaPrevencion = expedienteDTO.FechaPrevencion,
+                FechaContestacionPrevencion = expedienteDTO.FechaContestacionPrevencion,
                 SubsanaPrevencion = expedienteDTO.SubsanaPrevencionReinicoTramite ?? string.Empty,
                 FechaLimitePrevencion = expedienteDTO.FechaLimitePrevencion10dias,
                 RecibidaRegistrada = expedienteDTO.RecibidaRegistrada ?? string.Empty,
@@ -665,7 +661,9 @@
 
                 Ciudad = expedienteDTO.CiudadSolicitante ?? string.Empty,
                 AreaInformacion = expedienteDTO.AreaPoseedoraInformacion ?? string.Empty,
+                AreasPoseedoras = (expedienteDTO.AreaPoseedoraInformacion ?? string.Empty).Split(", ", StringSplitOptions.RemoveEmptyEntries).ToList(),
                 Materia = expedienteDTO.Materia ?? string.Empty,
+                PartidoJudicial = expedienteDTO.PartidoJudicial ?? string.Empty,
                 Tematica = expedienteDTO.Tematica ?? string.Empty,
                 TematicaEspecifica = expedienteDTO.TematicaEspecifica ?? string.Empty,
                 SentidoRespuesta = expedienteDTO.SentidoRespuesta ?? string.Empty,
@@ -678,7 +676,8 @@
                 DatosRecursoRevision = expedienteDTO.DatosRecursoRevision ?? string.Empty,
                 NumeroSesionComiteAmpliacion = expedienteDTO.NumeroSesionComiteAmpliacion,
                 FechaSesionComiteAmpliacion = expedienteDTO.FechaSesionComiteAmpliacion,
-                Nota = expedienteDTO.Nota ?? string.Empty
+                Nota = expedienteDTO.Nota ?? string.Empty,
+                SesionesComite = expedienteDTO.SesionesComite
             };
 
             // 🔥 TRUCO MAGICO: Extraer "Otro" si viene concatenado de la base de datos
@@ -718,39 +717,25 @@
 
     private void ActualizarFechaLimite()
     {
-        if (!string.IsNullOrEmpty(Expediente.TipoSolicitud))
-        {
-            var dias = 20;
-            if (Expediente.Ampliacion == "Si") dias += 10;
-            Expediente.FechaLimiteRespuesta = CalcularFechaLimite(Expediente.FechaInicioTramite, dias);
-        }
-
-        if (Expediente.Prevencion == "Si")
-        {
-            Expediente.FechaLimitePrevencion = CalcularFechaLimite(Expediente.FechaInicioTramite, 20);
-        }
-        else
-        {
-            Expediente.FechaLimitePrevencion = null;
-            Expediente.SubsanaPrevencion = string.Empty;
-        }
+        Expediente.FechaLimiteRespuesta = ReglasSolicitud.LimiteRespuesta(
+            Expediente.FechaInicioTramite, Expediente.TipoSolicitud, Expediente.Ampliacion,
+            Expediente.Prevencion == "Si" ? Expediente.FechaContestacionPrevencion : null, DiasInhabiles);
+        if (Expediente.FechaPrevencion.HasValue)
+            Expediente.FechaLimitePrevencion = ReglasSolicitud.SumarDiasHabiles(Expediente.FechaPrevencion.Value, 10, DiasInhabiles);
     }
 
-    private DateTime CalcularFechaLimite(DateTime inicio, int dias)
+    private void ActualizarFechaPrevencion()
     {
-        var fecha = inicio.Date;
-        while (dias > 0)
-        {
-            fecha = fecha.AddDays(1);
-            if (fecha.DayOfWeek != DayOfWeek.Saturday &&
-                fecha.DayOfWeek != DayOfWeek.Sunday &&
-                !DiasInhabiles.Contains(fecha.Date))
-            {
-                dias--;
-            }
-        }
-        return fecha;
+        if (!Expediente.FechaPrevencion.HasValue) Expediente.FechaLimitePrevencion = null;
+        ActualizarFechaLimite();
     }
+
+    private bool RequiereComite() => ReglasSolicitud.RequiereComite(new ExpedienteDTO
+    {
+        Ampliacion = Expediente.Ampliacion, SentidoRespuesta = Expediente.SentidoRespuesta,
+        PrecisionSentidoRespuesta = Expediente.PrecisionSentidoRespuesta, TipoSolicitud = Expediente.TipoSolicitud,
+        Tematica = Expediente.Tematica, TematicaEspecifica = Expediente.TematicaEspecifica, ModalidadEntrega = Expediente.ModalidadEntrega
+    });
 
     private string _TipoSolicitudBind
     {
@@ -788,27 +773,35 @@
         set => Expediente.RecibidaRegistrada = value;
     }
 
+    private bool guardando;
+
     private async Task ForzarGuardado()
     {
-        if (string.IsNullOrWhiteSpace(Expediente.Folio))
-        {
-            await Messages.WarningAsync("El número de Folio es obligatorio.");
-            return;
-        }
+        if (guardando) return;
+        guardando = true;
+        StateHasChanged();
+        try { await GuardarCambiosAsync(); }
+        finally { guardando = false; StateHasChanged(); }
+    }
 
-        var folioNormalizado = Expediente.Folio.Trim();
-        var listaExpedientes = await ExpedienteService.Lista();
+    private async Task GuardarCambiosAsync()
+    {
+        var folioNormalizado = Expediente.Folio?.Trim() ?? string.Empty;
+        List<ExpedienteDTO> listaExpedientes;
+        try { listaExpedientes = await ExpedienteService.Lista(); }
+        catch (Exception ex) { await Messages.ErrorAsync(ex.Message); return; }
         var expedienteOriginal = listaExpedientes.FirstOrDefault(e => e.Id == Expediente.Id);
 
-        if (expedienteOriginal == null) return;
-
-        if (listaExpedientes.Any(e => e.Id != Expediente.Id && string.Equals(e.Folio?.Trim(), folioNormalizado, StringComparison.OrdinalIgnoreCase)))
+        if (expedienteOriginal == null)
         {
-            await Messages.WarningAsync($"El número de Folio '{folioNormalizado}' ya pertenece a otro expediente. No se permiten folios duplicados.");
+            await Messages.ErrorAsync("No se encontró el expediente.");
             return;
         }
 
+        bool cambiaATerminada = ReglasSolicitud.Normalizar(Expediente.Estatus) == "TERMINADA"
+            && ReglasSolicitud.Normalizar(expedienteOriginal.Estado) != "TERMINADA";
         expedienteOriginal.Folio = folioNormalizado;
+        expedienteOriginal.Version = versionOriginal;
         expedienteOriginal.AnoAdmision = Expediente.AnoAdmision;
         expedienteOriginal.MesAdmision = Expediente.MesAdmision;
         expedienteOriginal.TipoSolicitud = Expediente.TipoSolicitud;
@@ -820,6 +813,8 @@
         expedienteOriginal.Estado = Expediente.Estatus;
         expedienteOriginal.FechaRespuesta = Expediente.FechaRespuesta;
         expedienteOriginal.Prevencion = Expediente.Prevencion == "Si";
+        expedienteOriginal.FechaPrevencion = Expediente.FechaPrevencion;
+        expedienteOriginal.FechaContestacionPrevencion = Expediente.FechaContestacionPrevencion;
         expedienteOriginal.SubsanaPrevencionReinicoTramite = Expediente.SubsanaPrevencion;
         expedienteOriginal.FechaLimitePrevencion10dias = Expediente.FechaLimitePrevencion;
         expedienteOriginal.RecibidaRegistrada = Expediente.RecibidaRegistrada;
@@ -855,8 +850,9 @@
         }
 
         expedienteOriginal.CiudadSolicitante = Expediente.Ciudad;
-        expedienteOriginal.AreaPoseedoraInformacion = Expediente.AreaInformacion;
+        expedienteOriginal.AreaPoseedoraInformacion = string.Join(", ", Expediente.AreasPoseedoras);
         expedienteOriginal.Materia = Expediente.Materia;
+        expedienteOriginal.PartidoJudicial = Expediente.PartidoJudicial;
         expedienteOriginal.Tematica = Expediente.Tematica;
         expedienteOriginal.TematicaEspecifica = Expediente.TematicaEspecifica;
         expedienteOriginal.SentidoRespuesta = Expediente.SentidoRespuesta;
@@ -870,17 +866,21 @@
         expedienteOriginal.NumeroSesionComiteAmpliacion = Expediente.NumeroSesionComiteAmpliacion;
         expedienteOriginal.FechaSesionComiteAmpliacion = Expediente.FechaSesionComiteAmpliacion;
         expedienteOriginal.Nota = Expediente.Nota;
+        expedienteOriginal.SesionesComite = Expediente.SesionesComite;
 
-        var exito = await ExpedienteService.Actualizar(expedienteOriginal);
-        if (exito)
+        var errores = ReglasSolicitud.Validar(expedienteOriginal, true, cambiaATerminada);
+        if (errores.Count > 0)
         {
+            await Messages.WarningAsync("Complete o corrija:\n• " + string.Join("\n• ", errores));
+            return;
+        }
+        try
+        {
+            await ExpedienteService.Actualizar(expedienteOriginal);
             await Messages.SuccessAsync("Cambios guardados correctamente.");
             Navigation.NavigateTo("/menu/modulo-solicitudes/indice-expedientes");
         }
-        else
-        {
-            await Messages.ErrorAsync("No fue posible guardar los cambios. Verifique que el folio no esté duplicado.");
-        }
+        catch (Exception ex) { await Messages.ErrorAsync(ex.Message); }
     }
 
     private void VolverAtras()

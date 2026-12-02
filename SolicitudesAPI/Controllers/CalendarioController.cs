@@ -99,6 +99,7 @@ public class CalendarioController : ControllerBase
 
         var fecha = diaInhabil.Fecha.Date;
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         if (!await _context.DiaInhabilManual.AnyAsync(d => d.Fecha == fecha))
         {
             _context.DiaInhabilManual.Add(new DiaInhabilManual { Fecha = fecha });
@@ -107,6 +108,7 @@ public class CalendarioController : ControllerBase
             await RecalcularFechasLimiteEnSolicitudes();
         }
 
+        await transaction.CommitAsync();
         return Ok(new { mensaje = "Día inhábil guardado correctamente." });
     }
         
@@ -116,6 +118,7 @@ public class CalendarioController : ControllerBase
     {
         var fechaNormalizada = fecha.Date;
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
         var diaInhabil = await _context.DiaInhabilManual
             .FirstOrDefaultAsync(d => d.Fecha == fechaNormalizada);
 
@@ -129,6 +132,7 @@ public class CalendarioController : ControllerBase
 
         await RecalcularFechasLimiteEnSolicitudes();
 
+        await transaction.CommitAsync();
         return NoContent();
     }
 
@@ -139,48 +143,12 @@ public class CalendarioController : ControllerBase
             .ToListAsync();
 
         var expedientes = await _context.Expedientes
-            .Where(e => e.FechaInicio != null)
+            .Where(e => e.FechaInicio != null && (e.Estado == null ||
+                (e.Estado.ToUpper() != "TERMINADA" && e.Estado.ToUpper() != "DESECHADA" && e.Estado.ToUpper() != "CANCELADA")))
             .ToListAsync();
 
         foreach (var expediente in expedientes)
-        {
-            int diasHabiles = expediente.TipoSolicitud == "DAI" ? 10 : 20;
-
-            if (expediente.Ampliacion != null && expediente.Ampliacion.ToUpper() == "SI")
-            {
-                diasHabiles *= 2; 
-            }
-
-            var fechaInicio =expediente.FechaInicio!.Value.Date;
-            var fechaCalculada = fechaInicio;
-            // int contados = 0;
-
-            while (diasHabiles > 0)
-            {
-                fechaCalculada = fechaCalculada.AddDays(1);
-
-                bool esFinDeSemana = fechaCalculada.DayOfWeek == DayOfWeek.Saturday || fechaCalculada.DayOfWeek == DayOfWeek.Sunday;
-                bool esDiaInhabil = diasInhabiles.Contains(fechaCalculada.Date);
-
-                if (!esFinDeSemana && !esDiaInhabil)
-                {
-                    diasHabiles--;
-                }
-            }
-
-            var fechalimiteConHora = fechaCalculada.AddHours(23).AddMinutes(59).AddSeconds(59);
-
-            if (expediente.TipoSolicitud == "DAI")
-            {
-                expediente.FechaLimiteRespuesta10dias = fechalimiteConHora;
-                expediente.FechaLimiteRespuesta20dias = null;
-            }
-            else if (expediente.TipoSolicitud == "ARCO")
-            {
-                expediente.FechaLimiteRespuesta20dias = fechalimiteConHora;
-                expediente.FechaLimiteRespuesta10dias = null;
-            }
-        }
+            PlazosSolicitudes.Recalcular(expediente, diasInhabiles);
 
         await _context.SaveChangesAsync();
     }

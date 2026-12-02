@@ -1,0 +1,25 @@
+@using Sistema_de_Seguimiento_de_Solicitudes.Models
+
+<fieldset disabled="@SoloLectura">
+    <legend>Área poseedora de la información (seleccione una o más)</legend>
+    <div style="max-height: 180px; overflow-y: auto;">
+        @foreach (var area in Catalogos.CatalogoAreas.Union(Seleccionadas))
+        {
+            <label style="display: block;">
+                <input type="checkbox" checked="@Seleccionadas.Contains(area)"
+                       @onchange="e => Cambiar(area, e)" /> @area
+            </label>
+        }
+    </div>
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public List<string> Seleccionadas { get; set; } = new();
+    [Parameter] public bool SoloLectura { get; set; }
+
+    private void Cambiar(string area, ChangeEventArgs args)
+    {
+        if (args.Value is true && !Seleccionadas.Contains(area)) Seleccionadas.Add(area);
+        else if (args.Value is false) Seleccionadas.Remove(area);
+    }
+}

@@ -1,0 +1,40 @@
+@using SolicitudesShared
+
+@if (Habilitado || Sesiones.Count > 0)
+{
+    <div class="divider span-2"></div>
+    <div class="input-group span-2">
+        <label>Sesiones del Comité de Transparencia</label>
+        @foreach (var sesion in Sesiones)
+        {
+            <div class="form-grid" @key="sesion">
+                <div class="input-group">
+                    <label>Número de sesión</label>
+                    <InputNumber class="modern-input" @bind-Value="sesion.NumeroSesion" disabled="@SoloLectura" />
+                </div>
+                <div class="input-group">
+                    <label>Fecha de sesión</label>
+                    <InputDate class="modern-input" @bind-Value="sesion.FechaSesion" disabled="@SoloLectura" />
+                </div>
+                <div class="input-group">
+                    <label>Motivo / tipo de acta</label>
+                    <InputText class="modern-input" @bind-Value="sesion.MotivoTipoActa" disabled="@SoloLectura" />
+                </div>
+                @if (!SoloLectura)
+                {
+                    <button type="button" class="btn-cancel" @onclick="() => Sesiones.Remove(sesion)">Eliminar sesión</button>
+                }
+            </div>
+        }
+        @if (Habilitado && !SoloLectura)
+        {
+            <button type="button" class="btn-outline" @onclick="() => Sesiones.Add(new SesionComiteDTO())">Agregar sesión</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<SesionComiteDTO> Sesiones { get; set; } = new();
+    [Parameter] public bool Habilitado { get; set; }
+    [Parameter] public bool SoloLectura { get; set; }
+}

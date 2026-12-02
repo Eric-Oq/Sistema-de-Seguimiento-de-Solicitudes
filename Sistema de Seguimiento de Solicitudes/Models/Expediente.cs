@@ -40,7 +40,7 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Models
         public DateTime? FechaSesionComiteAmpliacion { get; set; }
 
         // Estatus del expediente (En proceso / Terminada)
-        public string? Estatus { get; set; }
+        public string? Estatus { get; set; } = "PROCESO";
 
         // Fecha de respuesta de la solicitud
         public DateTime? FechaRespuesta { get; set; }
@@ -50,6 +50,10 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Models
 
         // Prevención (Si / No)
         public string Prevencion { get; set; } = string.Empty;
+
+        public DateTime? FechaPrevencion { get; set; }
+
+        public DateTime? FechaContestacionPrevencion { get; set; }
 
         // Información sobre la subsanación de la prevención y reinicio del trámite
         public string SubsanaPrevencion { get; set; } = string.Empty;
@@ -81,8 +85,14 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Models
         // Área que posee la información
         public string AreaInformacion { get; set; } = string.Empty;
 
+        public List<string> AreasPoseedoras { get; set; } = new();
+
         // Materia de la solicitud
         public string Materia { get; set; } = string.Empty;
+
+        public string PartidoJudicial { get; set; } = string.Empty;
+
+        public List<SolicitudesShared.SesionComiteDTO> SesionesComite { get; set; } = new();
 
         // Ciudad del peticionario
         public string Ciudad { get; set; } = string.Empty;
@@ -103,7 +113,7 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Models
         public string ModalidadEntrega { get; set; } = string.Empty;
 
         // Cobro asociado a la solicitud
-        public string Cobro { get; set; } = string.Empty;
+        public string Cobro { get; set; } = "NO";
 
         // Indica si hay un recurso de revisión
         public string RecursoRevision { get; set; } = string.Empty;

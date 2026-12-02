@@ -19,6 +19,8 @@ public partial class SistemaSolicitudesContext : DbContext
 
     public virtual DbSet<Expediente> Expedientes { get; set; }
 
+    public virtual DbSet<SesionComiteExpediente> SesionesComiteExpediente { get; set; }
+
     public virtual DbSet<Usuario> Usuarios { get; set; }
 
     public virtual DbSet<DiaInhabilManual> DiaInhabilManual { get; set; }
@@ -50,6 +52,7 @@ public partial class SistemaSolicitudesContext : DbContext
             entity.HasKey(e => e.Id).HasName("PK__Solicitu__3214EC27AA69A3A2");
 
             entity.Property(e => e.Id).HasColumnName("ID");
+            entity.Property(e => e.Version).IsRowVersion();
             entity.Property(e => e.ContenidoSolicitud)
                   .HasColumnType("nvarchar(max)"); // ahora soporta texto muy largo
             entity.Property(e => e.Estado)
@@ -63,6 +66,14 @@ public partial class SistemaSolicitudesContext : DbContext
                 .HasMaxLength(50)
                 .IsUnicode(false);
             entity.Property(e => e.SubsanaPrevencionReinicoTramite).HasColumnName("SubsanaPrevencion_ReinicoTramite");
+        });
+
+        modelBuilder.Entity<SesionComiteExpediente>(entity =>
+        {
+            entity.ToTable("SesionesComiteExpediente");
+            entity.HasOne(e => e.Expediente).WithMany(e => e.SesionesComite)
+                .HasForeignKey(e => e.ExpedienteId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.MotivoTipoActa).HasMaxLength(200);
         });
 
         modelBuilder.Entity<Usuario>(entity =>

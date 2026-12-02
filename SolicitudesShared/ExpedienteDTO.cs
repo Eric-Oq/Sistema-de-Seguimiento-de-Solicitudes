@@ -13,6 +13,7 @@ namespace SolicitudesShared
         // --------------------------------------------------------------------------------- Etapa Inicial
         // Identificador del expediente
         public int Id { get; set; }
+        public byte[]? Version { get; set; }
 
         // Número de la solicitud
         public string? Folio { get; set; }
@@ -30,11 +31,10 @@ namespace SolicitudesShared
         public string? TipoDerecho { get; set; }
 
         // Nombre del solicitante
-        [Required(ErrorMessage = "El campo {0} es requerido")]
         public string? NombreSolicitante { get; set; }
 
         // Fecha de inicio del trámite
-        public DateTime FechaInicio { get; set; } = DateTime.Now;
+        public DateTime FechaInicio { get; set; }
 
         // Fecha límite de respuesta (10 días hábiles)
         public DateTime? FechaLimiteRespuesta10dias { get; set; }
@@ -62,6 +62,9 @@ namespace SolicitudesShared
 
         // Indica si hubo prevención en la solicitud
         public bool Prevencion { get; set; } = false;
+
+        public DateTime? FechaPrevencion { get; set; }
+        public DateTime? FechaContestacionPrevencion { get; set; }
 
         // Información sobre la subsanación de la prevención y reinicio del trámite
         public string? SubsanaPrevencionReinicoTramite { get; set; }
@@ -98,6 +101,8 @@ namespace SolicitudesShared
         // Materia de la solicitud
         public string? Materia { get; set; }
 
+        public string? PartidoJudicial { get; set; }
+
         // Ciudad del solicitante
         public string? CiudadSolicitante { get; set; }
 
@@ -131,14 +136,13 @@ namespace SolicitudesShared
         // Nota adicional sobre el expediente
         public string? Nota { get; set; }
 
+        public List<SesionComiteDTO> SesionesComite { get; set; } = new();
 
         public ExpedienteDTO()
         {
             // Inicializar con la fecha y hora actual
-            FechaInicio = DateTime.Now;
             //FechaLimiteRespuesta10dias = DateTime.Now;
             //FechaLimiteRespuesta20dias = DateTime.Now;
-            FechaRespuesta = DateTime.Now;
             //FechaLimitePrevencion10dias = DateTime.Now;
         }
     }

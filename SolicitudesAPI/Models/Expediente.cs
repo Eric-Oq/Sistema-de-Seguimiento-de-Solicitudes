@@ -7,6 +7,8 @@ public partial class Expediente
 {
     public int Id { get; set; }
 
+    public byte[] Version { get; set; } = Array.Empty<byte>();
+
     public string? Folio { get; set; }
     public int? AnoAdmision { get; set; }
     public string? MesAdmision { get; set; }
@@ -37,6 +39,10 @@ public partial class Expediente
 
     public bool? Prevencion { get; set; }
 
+    public DateTime? FechaPrevencion { get; set; }
+
+    public DateTime? FechaContestacionPrevencion { get; set; }
+
     public string? SubsanaPrevencionReinicoTramite { get; set; }
 
     public DateTime? FechaLimitePrevencion10dias { get; set; }
@@ -54,6 +60,8 @@ public partial class Expediente
     public string? AreaPoseedoraInformacion { get; set; }
 
     public string? Materia { get; set; }
+
+    public string? PartidoJudicial { get; set; }
 
     public string? CiudadSolicitante { get; set; }
 
@@ -76,4 +84,6 @@ public partial class Expediente
     public string? DatosRecursoRevision { get; set; }
 
     public string? Nota { get; set; }
+
+    public ICollection<SesionComiteExpediente> SesionesComite { get; set; } = new List<SesionComiteExpediente>();
 }

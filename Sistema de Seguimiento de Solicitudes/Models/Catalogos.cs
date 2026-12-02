@@ -69,7 +69,7 @@
         //Etapa de Seguimiento  
 
         // 🔥 CATÁLOGO COMBINADO Y ORDENADO ALFABÉTICAMENTE 🔥
-        private readonly List<string> CatalogoAreas = new List<string>
+        public static readonly List<string> CatalogoAreas = new List<string>
     {
         "AUTORIDAD GARANTE DEL PODER JUDICIAL",
         "CENTRO DE CONVIVENCIA FAMILIAR SUPERVISADA",
@@ -93,6 +93,7 @@
         "DIRECCIÓN DE TECNOLOGÍAS DE LA INFORMACIÓN",
         "ESCUELA DE FORMACIÓN JUDICIAL",
         "INSTITUTO DE LA JUDICATURA",
+        "JUZGADOS",
         "OFICIALÍA DE PARTES COMÚN",
         "OFICIALÍA MAYOR",
         "ÓRGANO INTERNO DE CONTROL",
@@ -117,7 +118,7 @@
 
         public static readonly List<string> Cobros = new()
                    {
-                       "NINGUNO", "SI"
+                       "SI", "NO"
                    };
 
         public static readonly List<string> SentidoRespuesta = new()
@@ -129,13 +130,13 @@
 
         public static readonly List<string> Materia = new()
                    {
-                       "CIVIL", "FAMILIAR", "MERCANTIL", "LABORAL", "PENAL", "PENAL ORAL", "OTRO"
+                       "ADMINISTRATIVO", "CIVIL", "FAMILIAR", "MERCANTIL", "LABORAL", "PENAL", "PENAL ORAL", "OTRO"
                    };
 
         // requiere los verdaderis valores  
         public static readonly List<string> PrecicionSentidoRespuesta = new()
                    {
-                       "PARCIAL", "TOTAL"
+                       "PARCIAL", "TOTAL", "PARCIAL INCOMPETENCIA"
                    };
 
         public static readonly List<string> ModalidadEntrega = new()
@@ -271,7 +272,10 @@
                "PROTECCIÓN DE DATOS PERSONALES",
                "RESULTADO DE ACTIVIDADES ADMINISTRATIVAS",
                "SE CANALIZA A POT/PNT",
-               "TRÁMITES ADMINISTRATIVOS"
+               "TRÁMITES ADMINISTRATIVOS",
+               "TRÁMITES JURISDICCIONALES",
+               "JUICIO EN LÍNEA",
+               "FIRMA ELECTRÓNICA"
            };
 
         public static readonly List<string> PrestacionesLaborales = new()

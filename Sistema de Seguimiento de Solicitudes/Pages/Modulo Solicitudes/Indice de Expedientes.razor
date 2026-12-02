@@ -140,7 +140,7 @@
                         <!-- TARJETA 1: DATOS GENERALES -->
                         <div class="card-section">
                             <h3 class="section-title">
-                                <MudIcon Icon="@Icons.Material.Filled.Description" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #4f46e5;" />
+                                <MudIcon Icon="@Icons.Material.Filled.Description" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #247277;" />
                                 Datos Generales
                             </h3>
                             <div class="form-grid">
@@ -176,12 +176,12 @@
                                 </div>
 
                                 <div class="input-group">
-                                    <label>Ciudad del Solicitante</label>
-                                    <InputSelect class="modern-input" @bind-Value="NuevoExpedienteVM.Ciudad">
-                                        <option disabled selected value="">-- Seleccione --</option>
-                                        @foreach (var ciudad in Catalogos.Ciudades)
+                                    <label>Partido Judicial</label>
+                                    <InputSelect class="modern-input" @bind-Value="NuevoExpedienteVM.PartidoJudicial">
+                                        <option value="">-- Seleccione --</option>
+                                        @foreach (var partido in ReglasSolicitud.PartidosJudiciales)
                                         {
-                                            <option value="@ciudad">@ciudad</option>
+                                            <option value="@partido">@partido</option>
                                         }
                                     </InputSelect>
                                 </div>
@@ -212,7 +212,7 @@
                                 </div>
                                 <div class="input-group">
                                     <label>Fecha de Inicio</label>
-                                    <InputDate class="modern-input" @bind-Value="NuevoExpedienteVM.FechaInicioTramite" />
+                                    <InputDate class="modern-input" @bind-Value="NuevoExpedienteVM.FechaInicioTramite" @bind-Value:after="ActualizarFechaLimite" />
                                 </div>
 
                                 <div class="input-group">
@@ -259,6 +259,14 @@
                                     </InputSelect>
                                 </div>
 
+                                <div class="input-group span-2">
+                                    <label>Fecha de prevención</label>
+                                    <InputDate class="modern-input" @bind-Value="NuevoExpedienteVM.FechaPrevencion" @bind-Value:after="ActualizarFechaLimite" disabled="@(NuevoExpedienteVM.Prevencion != "Si")" />
+                                </div>
+                                <div class="input-group span-2">
+                                    <label>Fecha de contestación de prevención</label>
+                                    <InputDate class="modern-input" @bind-Value="NuevoExpedienteVM.FechaContestacionPrevencion" @bind-Value:after="ActualizarFechaLimite" disabled="@(NuevoExpedienteVM.Prevencion != "Si")" />
+                                </div>
                                 <div class="input-group span-2">
                                     <label>Fecha Límite para Prevención</label>
                                     <InputDate class="modern-input input-readonly" @bind-Value="NuevoExpedienteVM.FechaLimitePrevencion" disabled />
@@ -315,14 +323,11 @@
                                     </InputSelect>
                                 </div>
 
-                                @if (NuevoExpedienteVM.ComoDeseaRecibirRespuestaPersonaSolicitante == "CORREO ELECTRÓNICO")
-                                {
-                                    <div class="input-group span-2">
-                                        <label>Ingresa el Correo Electrónico</label>
-                                        <InputText class="modern-input" @bind-Value="NuevoExpedienteVM.CorreoElectronico" placeholder="ejemplo@correo.com" />
-                                    </div>
-                                }
-                                else if (NuevoExpedienteVM.ComoDeseaRecibirRespuestaPersonaSolicitante == "CUALQUIER OTRO MEDIO ELECTRÓNICO")
+                                <div class="input-group span-2">
+                                    <label>Correo electrónico del solicitante</label>
+                                    <InputText class="modern-input" @bind-Value="NuevoExpedienteVM.CorreoElectronico" placeholder="ejemplo@correo.com" />
+                                </div>
+                                @if (NuevoExpedienteVM.ComoDeseaRecibirRespuestaPersonaSolicitante == "CUALQUIER OTRO MEDIO ELECTRÓNICO")
                                 {
                                     <div class="input-group span-2">
                                         <label>Especifique otro medio de entrega</label>
@@ -335,19 +340,12 @@
                         <!-- TARJETA 3: CLASIFICACIÓN -->
                         <div class="card-section">
                             <h3 class="section-title">
-                                <MudIcon Icon="@Icons.Material.Filled.Category" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #8b5cf6;" />
+                                <MudIcon Icon="@Icons.Material.Filled.Category" Style="width: 24px; height: 24px; flex-shrink: 0; margin-right: 10px; color: #163644;" />
                                 Clasificación de la Información
                             </h3>
                             <div class="form-grid">
                                 <div class="input-group span-2">
-                                    <label>Área Poseedora de la Información</label>
-                                    <InputSelect class="modern-input" @bind-Value="NuevoExpedienteVM.AreaInformacion">
-                                        <option disabled selected value="">-- Seleccione un Área --</option>
-                                        @foreach (var area in CatalogoAreas)
-                                        {
-                                            <option value="@area">@area</option>
-                                        }
-                                    </InputSelect>
+                                    <AreasPoseedoras Seleccionadas="NuevoExpedienteVM.AreasPoseedoras" />
                                 </div>
 
                                 <div class="input-group">
@@ -506,13 +504,8 @@
                                     <label>Estatus Actual</label>
                                     <InputSelect class="modern-input fw-bold text-primary" @bind-Value="NuevoExpedienteVM.Estatus">
                                         <option disabled selected value="">-- Seleccione --</option>
-                                        <option value="INICIO">INICIO</option>
-                                        <option value="EN PROCESO">EN PROCESO</option>
-                                        <option value="EN PREVENCIÓN">EN PREVENCIÓN</option>
-                                        <option value="EN AMPLIACIÓN">EN AMPLIACIÓN</option>
+                                        <option value="PROCESO">PROCESO</option>
                                         <option value="TERMINADA">TERMINADA</option>
-                                        <option value="DESECHADA">DESECHADA</option>
-                                        <option value="CANCELADA">CANCELADA</option>
                                     </InputSelect>
                                 </div>
 
@@ -555,26 +548,18 @@
                                 </div>
 
                                 <div class="input-group">
-                                    <label>Cobro (Monto o N/A)</label>
-                                    <InputText class="modern-input" @bind-Value="NuevoExpedienteVM.Cobro" placeholder="Ej. N/A o $150.00" />
+                                    <label>Cobro</label>
+                                    <InputSelect class="modern-input" @bind-Value="NuevoExpedienteVM.Cobro">
+                                        <option value="SI">SI</option>
+                                        <option value="NO">NO</option>
+                                    </InputSelect>
                                 </div>
                                 <div class="input-group">
     <label>Días de Promedio</label>
     <InputNumber class="modern-input" @bind-Value="NuevoExpedienteVM.PromedioDiasRespuesta" placeholder="Ej. 15" />
 </div>
 
-                                @if (NuevoExpedienteVM.Ampliacion == "Si")
-                                {
-                                    <div class="divider span-2"></div>
-                                    <div class="input-group">
-                                        <label>N° Sesión Comité (Ampliación)</label>
-                                        <InputNumber class="modern-input" @bind-Value="NuevoExpedienteVM.NumeroSesionComiteAmpliacion" />
-                                    </div>
-                                    <div class="input-group">
-                                        <label>Fecha Sesión Comité</label>
-                                        <InputDate class="modern-input" @bind-Value="NuevoExpedienteVM.FechaSesionComiteAmpliacion" />
-                                    </div>
-                                }
+                                <SesionesComite Sesiones="NuevoExpedienteVM.SesionesComite" Habilitado="@RequiereComite()" />
                             </div>
                         </div>
 
@@ -617,7 +602,7 @@
 
                 <div class="modal-footer">
                     <button type="button" class="btn-cancel" @onclick="CerrarFormulario">Cancelar</button>
-                    <button type="submit" class="btn-save">
+                    <button type="submit" class="btn-save" disabled="@guardando">
                         <MudIcon Icon="@Icons.Material.Filled.Save" Style="width: 18px; height: 18px; flex-shrink: 0; margin-right: 6px;" /> Registrar Expediente
                     </button>
                 </div>
@@ -817,39 +802,19 @@
     // ================= LÓGICA DE FECHAS Y BINDINGS =================
     private void ActualizarFechaLimite()
     {
-        if (!string.IsNullOrEmpty(NuevoExpedienteVM.TipoSolicitud))
-        {
-            var dias = 20;
-            if (NuevoExpedienteVM.Ampliacion == "Si") dias += 10;
-            NuevoExpedienteVM.FechaLimiteRespuesta = CalcularFechaLimite(NuevoExpedienteVM.FechaInicioTramite, dias);
-        }
-
-        if (NuevoExpedienteVM.Prevencion == "Si")
-        {
-            NuevoExpedienteVM.FechaLimitePrevencion = CalcularFechaLimite(NuevoExpedienteVM.FechaInicioTramite, 20);
-        }
-        else
-        {
-            NuevoExpedienteVM.FechaLimitePrevencion = null;
-            NuevoExpedienteVM.SubsanaPrevencion = string.Empty;
-        }
+        NuevoExpedienteVM.FechaLimiteRespuesta = ReglasSolicitud.LimiteRespuesta(
+            NuevoExpedienteVM.FechaInicioTramite, NuevoExpedienteVM.TipoSolicitud, NuevoExpedienteVM.Ampliacion,
+            NuevoExpedienteVM.Prevencion == "Si" ? NuevoExpedienteVM.FechaContestacionPrevencion : null, DiasInhabiles);
+        NuevoExpedienteVM.FechaLimitePrevencion = NuevoExpedienteVM.FechaPrevencion.HasValue
+            ? ReglasSolicitud.SumarDiasHabiles(NuevoExpedienteVM.FechaPrevencion.Value, 10, DiasInhabiles) : null;
     }
 
-    private DateTime CalcularFechaLimite(DateTime inicio, int dias)
+    private bool RequiereComite() => ReglasSolicitud.RequiereComite(new ExpedienteDTO
     {
-        var fecha = inicio.Date;
-        while (dias > 0)
-        {
-            fecha = fecha.AddDays(1);
-            if (fecha.DayOfWeek != DayOfWeek.Saturday &&
-                fecha.DayOfWeek != DayOfWeek.Sunday &&
-                !DiasInhabiles.Contains(fecha.Date))
-            {
-                dias--;
-            }
-        }
-        return fecha;
-    }
+        Ampliacion = NuevoExpedienteVM.Ampliacion, SentidoRespuesta = NuevoExpedienteVM.SentidoRespuesta,
+        PrecisionSentidoRespuesta = NuevoExpedienteVM.PrecisionSentidoRespuesta, TipoSolicitud = NuevoExpedienteVM.TipoSolicitud,
+        Tematica = NuevoExpedienteVM.Tematica, TematicaEspecifica = NuevoExpedienteVM.TematicaEspecifica, ModalidadEntrega = NuevoExpedienteVM.ModalidadEntrega
+    });
 
     private string _TipoSolicitudBind
     {
@@ -876,20 +841,20 @@
     }
 
     // ================= GUARDAR Y MAPEAR =================
+    private bool guardando;
+
     private async Task GuardarExpediente()
     {
-        if (string.IsNullOrWhiteSpace(NuevoExpedienteVM.Folio))
-        {
-            await MostrarAlerta("EL FOLIO ES OBLIGATORIO.");
-            return;
-        }
+        if (guardando) return;
+        guardando = true;
+        StateHasChanged();
+        try { await GuardarNuevoExpedienteAsync(); }
+        finally { guardando = false; StateHasChanged(); }
+    }
 
-        var folioNormalizado = NuevoExpedienteVM.Folio.Trim();
-        if (listaExpedientes != null && listaExpedientes.Any(e => string.Equals(e.Folio?.Trim(), folioNormalizado, StringComparison.OrdinalIgnoreCase)))
-        {
-            await Messages.WarningAsync($"El número de Folio '{folioNormalizado}' ya existe en el sistema. No se permiten folios duplicados.");
-            return;
-        }
+    private async Task GuardarNuevoExpedienteAsync()
+    {
+        var folioNormalizado = NuevoExpedienteVM.Folio?.Trim() ?? string.Empty;
 
         // Mapeo del ViewModel (Expediente) a DataTransferObject (ExpedienteDTO)
         var dto = new ExpedienteDTO
@@ -899,13 +864,15 @@
             MesAdmision = NuevoExpedienteVM.MesAdmision,
             TipoSolicitud = NuevoExpedienteVM.TipoSolicitud,
             TipoDerecho = NuevoExpedienteVM.TipoDerecho,
-            FechaInicio = NuevoExpedienteVM.FechaInicioTramite.Date.Add(DateTime.Now.TimeOfDay),
+            FechaInicio = NuevoExpedienteVM.FechaInicioTramite.Date,
             FechaLimiteRespuesta10dias = NuevoExpedienteVM.TipoSolicitud == "DAI" ? NuevoExpedienteVM.FechaLimiteRespuesta : null,
             FechaLimiteRespuesta20dias = NuevoExpedienteVM.TipoSolicitud == "ARCO" ? NuevoExpedienteVM.FechaLimiteRespuesta : null,
             Ampliacion = NuevoExpedienteVM.Ampliacion,
             Estado = NuevoExpedienteVM.Estatus,
             FechaRespuesta = NuevoExpedienteVM.FechaRespuesta,
             Prevencion = NuevoExpedienteVM.Prevencion == "Si",
+            FechaPrevencion = NuevoExpedienteVM.FechaPrevencion,
+            FechaContestacionPrevencion = NuevoExpedienteVM.FechaContestacionPrevencion,
             SubsanaPrevencionReinicoTramite = NuevoExpedienteVM.SubsanaPrevencion,
             FechaLimitePrevencion10dias = NuevoExpedienteVM.FechaLimitePrevencion,
             RecibidaRegistrada = NuevoExpedienteVM.RecibidaRegistrada,
@@ -913,8 +880,9 @@
             CorreoElectronicoSolicitante = NuevoExpedienteVM.CorreoElectronico,
             ContenidoSolicitud = NuevoExpedienteVM.ContenidoSolicitud,
             CiudadSolicitante = NuevoExpedienteVM.Ciudad,
-            AreaPoseedoraInformacion = NuevoExpedienteVM.AreaInformacion,
+            AreaPoseedoraInformacion = string.Join(", ", NuevoExpedienteVM.AreasPoseedoras),
             Materia = NuevoExpedienteVM.Materia,
+            PartidoJudicial = NuevoExpedienteVM.PartidoJudicial,
             Tematica = NuevoExpedienteVM.Tematica,
             TematicaEspecifica = NuevoExpedienteVM.TematicaEspecifica,
             SentidoRespuesta = NuevoExpedienteVM.SentidoRespuesta,
@@ -927,7 +895,8 @@
             DatosRecursoRevision = NuevoExpedienteVM.DatosRecursoRevision,
             NumeroSesionComiteAmpliacion = NuevoExpedienteVM.NumeroSesionComiteAmpliacion,
             FechaSesionComiteAmpliacion = NuevoExpedienteVM.FechaSesionComiteAmpliacion,
-            Nota = NuevoExpedienteVM.Nota
+            Nota = NuevoExpedienteVM.Nota,
+            SesionesComite = NuevoExpedienteVM.SesionesComite
         };
 
         // Lógica para encapsular los campos "Otro"
@@ -957,18 +926,25 @@
             dto.ComoDeseaRecibirRespuestaPersonaSolicitante = NuevoExpedienteVM.ComoDeseaRecibirRespuestaPersonaSolicitante;
         }
 
-        var idCreado = await ExpedienteService.Crear(dto);
-        if (idCreado <= 0)
+        var errores = ReglasSolicitud.Validar(dto, false);
+        if (errores.Count > 0)
         {
-            await Messages.WarningAsync($"No fue posible guardar el expediente. El folio '{folioNormalizado}' ya existe o hubo un error al registrar.");
+            await Messages.WarningAsync("Complete o corrija:\n• " + string.Join("\n• ", errores));
             return;
         }
-
-        listaExpedientes = await ExpedienteService.Lista();
-        ExpedientesFiltrados = new List<ExpedienteDTO>(listaExpedientes.OrderByDescending(e => e.Id));
-
-        MostrarFormularioModal = false;
-        NuevoExpedienteVM = new Expediente();
+        try
+        {
+            await ExpedienteService.Crear(dto);
+            MostrarFormularioModal = false;
+            NuevoExpedienteVM = new Expediente();
+            await Messages.SuccessAsync("Solicitud guardada correctamente.");
+            listaExpedientes = await ExpedienteService.Lista();
+            ExpedientesFiltrados = new List<ExpedienteDTO>(listaExpedientes.OrderByDescending(e => e.Id));
+        }
+        catch (Exception ex)
+        {
+            await Messages.ErrorAsync(ex.Message);
+        }
     }
 
     private async Task MostrarAlerta(string mensaje)

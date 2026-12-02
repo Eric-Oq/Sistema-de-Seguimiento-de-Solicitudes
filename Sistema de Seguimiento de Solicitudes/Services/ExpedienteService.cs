@@ -18,7 +18,9 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Services
         public async Task<List<ExpedienteDTO>> Lista()
         {
             var response = await _http.GetFromJsonAsync<ResponseAPI<List<ExpedienteDTO>>>("api/Expedientes/Lista");
-            return response != null && response.Exito ? response.Data! : new List<ExpedienteDTO>();
+            if (response == null || !response.Exito || response.Data == null)
+                throw new InvalidOperationException(response?.Mensaje ?? "No fue posible consultar las solicitudes.");
+            return response.Data;
         }
 
         // Buscar un expediente por ID
@@ -31,17 +33,11 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Services
         // Crear un expediente
         public async Task<int> Crear(ExpedienteDTO expediente)
         {
-            try
-            {
-                var response = await _http.PostAsJsonAsync("api/Expedientes/Crear", expediente);
-                var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
-
-                return result != null && result.Exito ? result.Data : 0;
-            }
-            catch
-            {
-                return 0;
-            }
+            var response = await _http.PostAsJsonAsync("api/Expedientes/Crear", expediente);
+            var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
+            if (!response.IsSuccessStatusCode || result == null || !result.Exito)
+                throw new InvalidOperationException(result?.Mensaje ?? "No fue posible guardar la solicitud.");
+            return result.Data;
         }
 
         // Eliminar un expediente
@@ -56,17 +52,11 @@ namespace Sistema_de_Seguimiento_de_Solicitudes.Services
         // Actualizar un expediente
         public async Task<bool> Actualizar(ExpedienteDTO expediente)
         {
-            try
-            {
-                var response = await _http.PutAsJsonAsync($"api/Expedientes/Actualizar/{expediente.Id}", expediente);
-                var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
-
-                return result != null && result.Exito;
-            }
-            catch
-            {
-                return false;
-            }
+            var response = await _http.PutAsJsonAsync($"api/Expedientes/Actualizar/{expediente.Id}", expediente);
+            var result = await response.Content.ReadFromJsonAsync<ResponseAPI<int>>();
+            if (!response.IsSuccessStatusCode || result == null || !result.Exito)
+                throw new InvalidOperationException(result?.Mensaje ?? "No fue posible actualizar la solicitud.");
+            return true;
         }
 
         // Buscar por folio o contenido (nuevo)
