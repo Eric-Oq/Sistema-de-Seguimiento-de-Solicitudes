@@ -579,26 +579,26 @@ else if (estadisticas.Any())
             if (baseRegistrados != null)
             {
                 worksheet.Cell(currentRow, 1).Value = "UNIVERSO TOTAL FILTRADO";
-                worksheet.Range(currentRow, 1, currentRow, 3).Merge().Style.Font.SetBold().Font.SetFontColor(XLColor.FromArgb(49, 46, 129));
+                worksheet.Range(currentRow, 1, currentRow, 3).Merge().Style.Font.SetBold().Font.SetFontColor(XLColor.FromHtml("#163644"));
                 currentRow++;
 
                 worksheet.Cell(currentRow, 1).Value = baseRegistrados.Concepto;
                 worksheet.Cell(currentRow, 2).Value = baseRegistrados.Cantidad;
                 worksheet.Cell(currentRow, 3).Value = baseRegistrados.Recursos;
-                worksheet.Range(currentRow, 1, currentRow, 3).Style.Fill.SetBackgroundColor(XLColor.Indigo).Font.SetFontColor(XLColor.White).Font.SetBold();
+                worksheet.Range(currentRow, 1, currentRow, 3).Style.Fill.SetBackgroundColor(XLColor.FromHtml("#163644")).Font.SetFontColor(XLColor.White).Font.SetBold();
                 currentRow += 2;
             }
 
             // --- TABLA 2: CONCEPTOS OPERATIVOS ---
             worksheet.Cell(currentRow, 1).Value = "REPORTE POR ESTATUS OPERATIVO";
-            worksheet.Range(currentRow, 1, currentRow, 3).Merge().Style.Font.SetBold().Font.SetFontColor(XLColor.FromArgb(49, 46, 129));
+            worksheet.Range(currentRow, 1, currentRow, 3).Merge().Style.Font.SetBold().Font.SetFontColor(XLColor.FromHtml("#247277"));
             currentRow++;
 
             worksheet.Cell(currentRow, 1).Value = "Concepto";
             worksheet.Cell(currentRow, 2).Value = "Cantidad";
             worksheet.Cell(currentRow, 3).Value = "Desglose de Recursos";
             var headerRange1 = worksheet.Range(currentRow, 1, currentRow, 3);
-            headerRange1.Style.Font.SetBold().Fill.SetBackgroundColor(XLColor.FromArgb(49, 46, 129)).Font.SetFontColor(XLColor.White);
+            headerRange1.Style.Font.SetBold().Fill.SetBackgroundColor(XLColor.FromHtml("#247277")).Font.SetFontColor(XLColor.White);
             currentRow++;
 
             foreach (var est in EstadisticasConceptosOperativos)

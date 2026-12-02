@@ -136,19 +136,19 @@
 }
 
 .nav-item ::deep a {
-    color: var(--sidebar-text, #dfc7d0);
+    color: var(--sidebar-text, #cbd8dc);
     border-radius: 0.75rem;
     height: 2.5rem;
 }
 
 .nav-item ::deep a.active {
-    background: linear-gradient(90deg, rgba(159, 71, 104, 0.3), rgba(87, 23, 47, 0.08));
-    color: var(--sidebar-active-text, #edb2c5);
+    background: linear-gradient(90deg, rgba(44, 134, 137, 0.3), rgba(22, 54, 68, 0.08));
+    color: var(--sidebar-active-text, #8ec9ca);
 }
 
 .nav-item ::deep a:hover {
-    background: linear-gradient(90deg, rgba(159, 71, 104, 0.24), rgba(87, 23, 47, 0.08));
-    color: var(--sidebar-text-hover, #fff7f9);
+    background: linear-gradient(90deg, rgba(44, 134, 137, 0.24), rgba(22, 54, 68, 0.08));
+    color: var(--sidebar-text-hover, #ffffff);
 }
 
 .sidebar-panel .nav-scrollable {
@@ -178,16 +178,16 @@
     justify-content: center;
     border: 0;
     background: transparent;
-    color: #fff7f9;
+    color: #ffffff;
     font-size: 1.4rem;
 }
 
 .sidebar-toggle:hover {
-    color: #edb2c5;
+    color: #8ec9ca;
 }
 
 .sidebar-toggle:focus-visible {
-    outline: 2px solid #fff7f9;
+    outline: 2px solid #ffffff;
     outline-offset: 2px;
 }
 
@@ -203,7 +203,7 @@
 }
 
 .sidebar-panel .sidebar-label {
-    color: #fff7f9;
+    color: #ffffff;
     font-size: 0.95rem;
     font-weight: 600;
 }
